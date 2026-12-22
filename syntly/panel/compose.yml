@@ -1,0 +1,31 @@
+services:
+  api:
+    image: lejianwen/rustdesk-api:v2.7
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Warsaw
+      RUSTDESK_API_LANG: en
+      RUSTDESK_API_RUSTDESK_ID_SERVER: 185.193.114.40:21116
+      RUSTDESK_API_RUSTDESK_RELAY_SERVER: 185.193.114.40:21117
+      RUSTDESK_API_RUSTDESK_API_SERVER: https://desk.syntly.pl
+      RUSTDESK_API_RUSTDESK_KEY: oJdgfzoMQnteQDrGNjRS1N+fNdcJG068apCqUXpI5uQ=
+      RUSTDESK_API_APP_REGISTER: "false"
+      RUSTDESK_API_APP_WEB_CLIENT: "0"
+      RUSTDESK_API_APP_CAPTCHA_THRESHOLD: "3"
+      RUSTDESK_API_APP_BAN_THRESHOLD: "10"
+      RUSTDESK_API_ADMIN_TITLE: Syntly Desk
+    volumes:
+      - ./api-data:/app/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy-data:/data
+      - ./caddy-config:/config
+    depends_on:
+      - api
