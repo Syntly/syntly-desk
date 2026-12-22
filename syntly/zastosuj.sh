@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Nakłada markę Syntly Desk na czysty kod RustDeska (przed budowaniem).
+# Kod RustDeska zostaje nietknięty w repo; wszystkie zmiany robi ten skrypt,
+# więc aktualizacja z upstreamu nie daje konfliktów.
+# Uruchom z katalogu głównego repo, po `git submodule update --init`.
+set -euo pipefail
+
+SERWER="${SYNTLY_SERWER:-185.193.114.40}"
+KLUCZ="${SYNTLY_KLUCZ:-oJdgfzoMQnteQDrGNjRS1N+fNdcJG068apCqUXpI5uQ=}"
+NAZWA="SyntlyDesk"        # bez spacji: Windows używa jej w `sc create` bez cudzysłowów
+NAZWA_WYSWIETLANA="Syntly Desk"
+B=syntly/branding/pliki
+
+zamien() { # plik, stary, nowy (dokładny tekst, musi wystąpić)
+  python3 - "$@" <<'PY'
+import sys
+p, stary, nowy = sys.argv[1:4]
+s = open(p, encoding="utf-8").read()
+n = s.count(stary)
+if n != 1:
+    sys.exit(f"BŁĄD: w {p} oczekiwano 1 wystąpienia, jest {n}: {stary!r}")
+open(p, "w", encoding="utf-8", newline="").write(s.replace(stary, nowy))
+print(f"  {p}: OK")
+PY
+}
+
+echo "== Serwer i klucz =="
+CFG=libs/hbb_common/src/config.rs
+zamien "$CFG" 'pub const RENDEZVOUS_SERVERS: &[&str] = &["rs-ny.rustdesk.com"];' \
+              "pub const RENDEZVOUS_SERVERS: &[&str] = &[\"$SERWER\"];"
+zamien "$CFG" 'pub const RS_PUB_KEY: &str = "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=";' \
+              "pub const RS_PUB_KEY: &str = \"$KLUCZ\";"
+zamien "$CFG" 'RwLock::new("RustDesk".to_owned());' \
+              "RwLock::new(\"$NAZWA\".to_owned());"
+
+echo "== Opis pliku .exe (Windows) =="
+RC=flutter/windows/runner/Runner.rc
+zamien "$RC" '"CompanyName", "Purslane Tech Pte. Ltd."' '"CompanyName", "Syntly"'
+zamien "$RC" '"FileDescription", "RustDesk Remote Desktop"' "\"FileDescription\", \"$NAZWA_WYSWIETLANA - zdalna pomoc Syntly\""
+zamien "$RC" '"ProductName", "RustDesk"' "\"ProductName\", \"$NAZWA_WYSWIETLANA\""
+python3 - "$RC" <<'PY'
+import re, sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+s, n = re.subn(r'"LegalCopyright", "[^"]*"',
+               '"LegalCopyright", "Syntly Desk na bazie RustDesk (c) Purslane Tech Pte. Ltd., licencja AGPL-3.0"', s)
+if n != 1:
+    sys.exit("BŁĄD: LegalCopyright")
+open(p, "w", encoding="utf-8", newline="").write(s)
+print(f"  {p}: LegalCopyright OK")
+PY
+
+echo "== Ikony i logo =="
+cp "$B/icon.ico"        res/icon.ico
+cp "$B/tray-icon.ico"   res/tray-icon.ico
+cp "$B/icon.png"        res/icon.png
+cp "$B/mac-icon.png"    res/mac-icon.png
+cp "$B/32x32.png"       res/32x32.png
+cp "$B/64x64.png"       res/64x64.png
+cp "$B/128x128.png"     res/128x128.png
+cp "$B/128x128@2x.png"  res/128x128@2x.png
+cp "$B/icon.ico"        flutter/windows/runner/resources/app_icon.ico
+cp "$B/label.png"       libs/portable/src/res/label.png
+cp "$B/icon.svg"        flutter/assets/icon.svg
+# Te trzy RustDesk wczytuje, jeśli istnieją (mechanizm własnej marki):
+cp "$B/icon-512.png"    flutter/assets/icon.png
+cp "$B/logo_light.png"  flutter/assets/logo_light.png
+cp "$B/logo_dark.png"   flutter/assets/logo_dark.png
+
+echo "== Sprawdzenie =="
+grep -q "\"$SERWER\"" "$CFG"
+grep -q "\"$KLUCZ\"" "$CFG"
+grep -q "\"$NAZWA\"" "$CFG"
+if grep -q 'rs-ny.rustdesk.com' "$CFG"; then echo "BŁĄD: został serwer RustDeska"; exit 1; fi
+echo "Gotowe: $NAZWA_WYSWIETLANA -> $SERWER"
