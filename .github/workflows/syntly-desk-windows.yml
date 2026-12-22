@@ -9,6 +9,11 @@ on:
     branches: [syntly]
     paths:
       - "syntly/**"
+      - "!syntly/zastosuj-mac.sh"
+      - "!syntly/branding/generuj.py"
+      - "!syntly/branding/pliki/mac-*"
+      - "!syntly/branding/pliki/AppIcon.icns"
+      - "!syntly/**/*.md"
       - ".github/workflows/syntly-desk-windows.yml"
     tags: ["desk-v*"]
 
