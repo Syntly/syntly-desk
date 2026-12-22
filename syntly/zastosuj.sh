@@ -43,6 +43,12 @@ zamien src/common.rs \
     false
 }'
 
+echo "== Nasz klucz do podpisanej konfiguracji (custom.txt: Syntly Desk / Syntly Desk Admin) =="
+NASZ_KLUCZ_KONFIG="$(tr -d '[:space:]' < syntly/konfiguracja/klucz-publiczny.txt)"
+zamien src/common.rs \
+  'const KEY: &str = "5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=";' \
+  "const KEY: &str = \"$NASZ_KLUCZ_KONFIG\";"
+
 echo "== Opis pliku .exe (Windows) =="
 RC=flutter/windows/runner/Runner.rc
 zamien "$RC" '"CompanyName", "Purslane Tech Pte. Ltd."' '"CompanyName", "Syntly"'

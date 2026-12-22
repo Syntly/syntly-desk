@@ -7,7 +7,24 @@ Kod RustDeska zostaje w tym repo bez zmian. Wszystko, co nasze, jest w tym folde
 |---|---|
 | `zastosuj.sh` | Przed budowaniem wpisuje nasz serwer, klucz i nazwę `SyntlyDesk`, podmienia ikony, logo i opis pliku .exe |
 | `branding/generuj.py` | Rysuje ikony i logo ze znaku S (ten sam co na syntly.pl) do `branding/pliki/` |
-| `../.github/workflows/syntly-desk-windows.yml` | Buduje `SyntlyDesk-<wersja>-x64.exe` na Windows (ok. 1 h) |
+| `zastosuj-mac.sh` | Dodatkowe zmiany dla macOS (nazwa .app, identyfikator, ikony) |
+| `konfiguracja/` | Podpisana konfiguracja obu aplikacji |
+| `../.github/workflows/syntly-desk-windows.yml` | Buduje `SyntlyDesk-…-x64.exe` i `SyntlyDesk-Admin-…-x64.exe` |
+| `../.github/workflows/syntly-desk-macos.yml` | Buduje `.dmg` obu aplikacji dla Apple Silicon i Intel |
+
+## Dwie aplikacje z jednego buildu
+
+| Aplikacja | Dla kogo | Tryb |
+|---|---|---|
+| **Syntly Desk** (`SyntlyDesk`) | klienci | tylko przychodzące: pokazuje ID i hasło, nie łączy się z innymi |
+| **Syntly Desk Admin** (`SyntlyDeskAdmin`) | technicy Syntly | tylko wychodzące: nikt nie połączy się z naszym komputerem; logowanie do panelu i książka adresowa |
+
+Różnią się tylko nazwą pliku i podpisaną konfiguracją `konfiguracja/host.txt` / `admin.txt` (wrzucaną jako `custom.txt`).
+Program przyjmuje tylko konfigurację podpisaną naszym kluczem (publiczny: `konfiguracja/klucz-publiczny.txt`).
+
+Zmiana konfiguracji: edytuj `host.json` lub `admin.json`, potem
+`python3 syntly/konfiguracja/podpisz.py /ścieżka/syntly-konfig-prywatny.key` (wymaga `pip install pynacl`) i commit plików `.txt`.
+**Klucza prywatnego nigdy nie wrzucaj do repo.**
 
 ## Budowanie
 

@@ -1,0 +1,17 @@
+{
+  "app-name": "SyntlyDesk",
+  "conn-type": "incoming",
+  "disable-account": "Y",
+  "disable-ab": "Y",
+  "override-settings": {
+    "custom-rendezvous-server": "185.193.114.40",
+    "relay-server": "185.193.114.40",
+    "key": "oJdgfzoMQnteQDrGNjRS1N+fNdcJG068apCqUXpI5uQ=",
+    "api-server": "https://desk.syntly.pl",
+    "hide-network-settings": "Y",
+    "hide-server-settings": "Y",
+    "hide-proxy-settings": "Y",
+    "hide-websocket-settings": "Y",
+    "hide-help-cards": "Y"
+  }
+}

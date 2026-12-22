@@ -162,11 +162,6 @@ jobs:
           grep -c "oJdgfzoMQnteQDrGNjRS1N+fNdcJG068apCqUXpI5uQ=" rustdesk/librustdesk.dll
           if grep -q "rs-ny.rustdesk.com" rustdesk/librustdesk.dll; then echo "RustDesk server still in the binary"; exit 1; fi
 
-      - name: Rename executable to SyntlyDesk.exe
-        # Instalator kopiuje folder i uruchamia {APP_NAME}.exe, więc plik musi się tak nazywać
-        shell: bash
-        run: mv rustdesk/rustdesk.exe rustdesk/SyntlyDesk.exe
-
       - name: Find Runner.res
         continue-on-error: true
         shell: bash
@@ -174,16 +169,25 @@ jobs:
           runner_res=$(find . -name "Runner.res");
           if [ "$runner_res" != "" ]; then cp $runner_res ./libs/portable/Runner.res; fi
 
-      - name: Build self-extracting executable
+      - name: Build Syntly Desk and Syntly Desk Admin
+        # Ten sam build, dwie paczki: inna nazwa .exe i inna podpisana konfiguracja (custom.txt).
+        # Instalator uruchamia {APP_NAME}.exe, więc nazwa pliku = app-name z konfiguracji.
         shell: bash
         run: |
           sed -i '/dpiAware/d' res/manifest.xml
-          pushd ./libs/portable
-          pip3 install --only-binary=:all: --require-hashes -r ../../.github/requirements/portable-pack.txt
-          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/SyntlyDesk.exe
-          popd
-          mkdir -p ./wynik
-          mv ./target/release/rustdesk-portable-packer.exe ./wynik/SyntlyDesk-${{ env.VERSION }}-x64.exe
+          pip3 install --only-binary=:all: --require-hashes -r .github/requirements/portable-pack.txt
+          mkdir -p wynik
+          for v in "host SyntlyDesk SyntlyDesk" "admin SyntlyDeskAdmin SyntlyDesk-Admin"; do
+            set -- $v; wariant=$1; exe=$2; plik=$3
+            rm -rf "paczka-$wariant" && cp -r rustdesk "paczka-$wariant"
+            mv "paczka-$wariant/rustdesk.exe" "paczka-$wariant/$exe.exe"
+            cp "syntly/konfiguracja/$wariant.txt" "paczka-$wariant/custom.txt"
+            pushd ./libs/portable
+            rm -rf ../../target/release/rustdesk-portable-packer.exe
+            python3 ./generate.py -f "../../paczka-$wariant/" -o . -e "../../paczka-$wariant/$exe.exe"
+            popd
+            mv ./target/release/rustdesk-portable-packer.exe "./wynik/$plik-${{ env.VERSION }}-x64.exe"
+          done
           sha256sum ./wynik/*.exe | tee ./wynik/SHA256.txt
 
       - name: Upload Syntly Desk

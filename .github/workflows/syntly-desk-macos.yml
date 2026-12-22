@@ -173,18 +173,32 @@ jobs:
           grep -c "oJdgfzoMQnteQDrGNjRS1N+fNdcJG068apCqUXpI5uQ=" target/release/librustdesk.dylib
           if grep -q "rs-ny.rustdesk.com" target/release/librustdesk.dylib; then echo "RustDesk server still in the binary"; exit 1; fi
 
-      - name: Ad-hoc sign and create dmg
-        # Bez certyfikatu Apple: podpis ad-hoc, żeby pieczęć aplikacji była spójna po dodaniu pliku service.
+      - name: Build Syntly Desk and Syntly Desk Admin, ad-hoc sign, create dmg
+        # Ten sam build, dwie aplikacje: inna nazwa, identyfikator i podpisana konfiguracja (custom.txt).
+        # macOS szuka /Applications/{app-name}.app/Contents/MacOS/{app-name}.
         run: |
-          APP=flutter/build/macos/Build/Products/Release/SyntlyDesk.app
-          codesign --force --deep --sign - "$APP"
-          codesign --verify --deep --strict "$APP"
+          SRC=flutter/build/macos/Build/Products/Release/SyntlyDesk.app
           CREATE_DMG="$(readlink -f "$(command -v create-dmg)")"
           sed -i -e 's/MAXIMUM_UNMOUNTING_ATTEMPTS=3/MAXIMUM_UNMOUNTING_ATTEMPTS=7/' "$CREATE_DMG"
-          mkdir -p wynik
-          create-dmg --volname "Syntly Desk" --icon "SyntlyDesk.app" 200 190 --hide-extension "SyntlyDesk.app" \
-            --window-size 800 400 --app-drop-link 600 185 \
-            "wynik/SyntlyDesk-${{ env.VERSION }}-${{ matrix.job.nazwa }}.dmg" "$APP"
+          mkdir -p wynik aplikacje
+          for v in "host SyntlyDesk pl.syntly.desk SyntlyDesk" "admin SyntlyDeskAdmin pl.syntly.desk.admin SyntlyDesk-Admin"; do
+            set -- $v; wariant=$1; nazwa=$2; bundle=$3; plik=$4
+            APP="aplikacje/$wariant/$nazwa.app"
+            mkdir -p "aplikacje/$wariant"
+            ditto "$SRC" "$APP"
+            if [ "$nazwa" != "SyntlyDesk" ]; then
+              mv "$APP/Contents/MacOS/SyntlyDesk" "$APP/Contents/MacOS/$nazwa"
+            fi
+            /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable $nazwa" "$APP/Contents/Info.plist"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleName $nazwa" "$APP/Contents/Info.plist"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $bundle" "$APP/Contents/Info.plist"
+            cp "syntly/konfiguracja/$wariant.txt" "$APP/Contents/Resources/custom.txt"
+            codesign --force --deep --sign - "$APP"
+            codesign --verify --deep --strict "$APP"
+            create-dmg --volname "$plik" --icon "$nazwa.app" 200 190 --hide-extension "$nazwa.app" \
+              --window-size 800 400 --app-drop-link 600 185 \
+              "wynik/$plik-${{ env.VERSION }}-${{ matrix.job.nazwa }}.dmg" "$APP"
+          done
           shasum -a 256 wynik/*.dmg | tee wynik/SHA256-${{ matrix.job.nazwa }}.txt
 
       - name: Upload Syntly Desk
