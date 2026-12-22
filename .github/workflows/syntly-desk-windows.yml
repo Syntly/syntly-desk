@@ -157,6 +157,11 @@ jobs:
           grep -c "oJdgfzoMQnteQDrGNjRS1N+fNdcJG068apCqUXpI5uQ=" rustdesk/librustdesk.dll
           if grep -q "rs-ny.rustdesk.com" rustdesk/librustdesk.dll; then echo "RustDesk server still in the binary"; exit 1; fi
 
+      - name: Rename executable to SyntlyDesk.exe
+        # Instalator kopiuje folder i uruchamia {APP_NAME}.exe, więc plik musi się tak nazywać
+        shell: bash
+        run: mv rustdesk/rustdesk.exe rustdesk/SyntlyDesk.exe
+
       - name: Find Runner.res
         continue-on-error: true
         shell: bash
@@ -170,7 +175,7 @@ jobs:
           sed -i '/dpiAware/d' res/manifest.xml
           pushd ./libs/portable
           pip3 install --only-binary=:all: --require-hashes -r ../../.github/requirements/portable-pack.txt
-          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
+          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/SyntlyDesk.exe
           popd
           mkdir -p ./wynik
           mv ./target/release/rustdesk-portable-packer.exe ./wynik/SyntlyDesk-${{ env.VERSION }}-x64.exe
