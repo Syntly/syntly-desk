@@ -33,6 +33,16 @@ zamien "$CFG" 'pub const RS_PUB_KEY: &str = "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqr
 zamien "$CFG" 'RwLock::new("RustDesk".to_owned());' \
               "RwLock::new(\"$NAZWA\".to_owned());"
 
+echo "== Nasz serwer to nie publiczny serwer RustDeska =="
+# Bez tego program pokazuje „skorzystaj z własnego serwera” i włącza limity publicznego serwera.
+zamien src/common.rs \
+  'pub fn using_public_server() -> bool {
+    crate::get_custom_rendezvous_server(get_option("custom-rendezvous-server")).is_empty()
+}' \
+  'pub fn using_public_server() -> bool {
+    false
+}'
+
 echo "== Opis pliku .exe (Windows) =="
 RC=flutter/windows/runner/Runner.rc
 zamien "$RC" '"CompanyName", "Purslane Tech Pte. Ltd."' '"CompanyName", "Syntly"'
