@@ -42,7 +42,7 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { target: aarch64-apple-darwin, os: macos-26, arch: aarch64, nazwa: apple-silicon, extra-build-args: "--screencapturekit" }
+          - { target: aarch64-apple-darwin, os: macos-15, arch: aarch64, nazwa: apple-silicon, extra-build-args: "--screencapturekit" }
           - { target: x86_64-apple-darwin, os: macos-26-intel, arch: x86_64, nazwa: intel, extra-build-args: "" }
     steps:
       - name: Export GitHub Actions cache environment variables
@@ -69,8 +69,10 @@ jobs:
           if ! command -v pkg-config &>/dev/null; then brew install pkg-config; fi
 
       - name: Install NASM
+        timeout-minutes: 15
         run: |
-          wget https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip
+          curl -fL --retry 5 --retry-delay 10 --connect-timeout 20 --max-time 180 -o nasm-2.16.03-macosx.zip \
+            https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip
           echo "0d29bcd8a5fc617333f4549c7c1f93d1866a4a0915c40359e0a8585bb1a5aa75  nasm-2.16.03-macosx.zip" | shasum -a 256 -c -
           unzip nasm-2.16.03-macosx.zip
           sudo cp nasm-2.16.03/nasm /usr/local/bin/nasm
