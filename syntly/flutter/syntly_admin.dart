@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/hbbs/hbbs.dart';
 import 'package:flutter_hbb/common/widgets/login.dart';
+import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/user_model.dart';
@@ -649,6 +650,15 @@ class _SyntlyAdminRootState extends State<SyntlyAdminRoot> {
 
   @override
   Widget build(BuildContext context) {
+    // Oryginalna strona główna musi działać (niewidoczna): rejestruje stan, którego
+    // używają ustawienia, i obsługuje komunikaty z okien połączeń i zasobnika.
+    return Stack(fit: StackFit.expand, children: [
+      const Offstage(child: DesktopHomePage(key: ValueKey('syntly-hidden-home'))),
+      _buildUi(context),
+    ]);
+  }
+
+  Widget _buildUi(BuildContext context) {
     return Theme(
       data: _syntlyTheme(context),
       child: DefaultTextStyle(
