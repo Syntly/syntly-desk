@@ -53,11 +53,11 @@ class SC {
   static Color get selText => dark ? const Color(0xFFA6CDF0) : const Color(0xFF1D4A6E);
   static Color get pickedBg => dark ? const Color(0xFF1A2E47) : const Color(0xFFEEF5FC);
   static Color get danger => dark ? const Color(0xFFF97066) : const Color(0xFFB42318);
-  static Color get errBg => dark ? const Color(0xFF3A1D1B) : SC.errBg;
-  static Color get errBorder => dark ? const Color(0xFF6B2C28) : const SC.errBorder;
-  static Color get dropHover => dark ? const Color(0xFF24476B) : SC.dropHover;
-  static Color get rowHover => dark ? const Color(0xFF1B2838) : SC.rowHover;
-  static Color get dashed => dark ? const Color(0xFF4A5B72) : const SC.dashed;
+  static Color get errBg => dark ? const Color(0xFF3A1D1B) : const Color(0xFFFEF3F2);
+  static Color get errBorder => dark ? const Color(0xFF6B2C28) : const Color(0xFFFECDCA);
+  static Color get dropHover => dark ? const Color(0xFF24476B) : const Color(0xFFD6E8F7);
+  static Color get rowHover => dark ? const Color(0xFF1B2838) : const Color(0xFFF7FAFC);
+  static Color get dashed => dark ? const Color(0xFF4A5B72) : const Color(0xFFA9B8C8);
 }
 
 const kSyntlyGroupColors = <String>[
