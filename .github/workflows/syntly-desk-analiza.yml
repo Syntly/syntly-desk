@@ -1,0 +1,53 @@
+# Syntly Desk: szybka analiza kodu Darta (nowy interfejs Admina) bez pełnego budowania.
+# Rusza na gałęzi roboczej syntly-panel; pełne buildy Windows/macOS ruszają dopiero na `syntly`.
+name: Syntly Desk - analiza Flutter
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [syntly-panel]
+    paths:
+      - "syntly/flutter/**"
+      - "syntly/zastosuj.sh"
+      - ".github/workflows/syntly-desk-analiza.yml"
+
+concurrency:
+  group: syntly-desk-analiza-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.24.5"
+
+jobs:
+  generate-bridge:
+    uses: ./.github/workflows/bridge.yml
+    with:
+      use-cache: true
+
+  analiza:
+    needs: [generate-bridge]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Marka Syntly i podpięcie panelu Admina
+        run: bash syntly/zastosuj.sh
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: bridge-artifact
+          path: ./
+      - uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - name: flutter analyze (nowe i zmienione pliki)
+        working-directory: flutter
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib/syntly lib/desktop/pages/desktop_tab_page.dart
