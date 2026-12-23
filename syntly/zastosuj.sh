@@ -49,6 +49,24 @@ zamien src/common.rs \
   'const KEY: &str = "5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=";' \
   "const KEY: &str = \"$NASZ_KLUCZ_KONFIG\";"
 
+echo "== Syntly Desk Admin: logowanie i panel urządzeń (Flutter) =="
+# Nowy interfejs Admina jest w osobnym pliku; tu tylko podpinamy go zamiast strony głównej,
+# gdy program działa w trybie „tylko wychodzące” (custom.txt Admina). Syntly Desk dla klienta się nie zmienia.
+mkdir -p flutter/lib/syntly
+cp syntly/flutter/syntly_admin.dart flutter/lib/syntly/syntly_admin.dart
+TAB=flutter/lib/desktop/pages/desktop_tab_page.dart
+zamien "$TAB" "import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';" \
+"import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
+import 'package:flutter_hbb/syntly/syntly_admin.dart';"
+zamien "$TAB" "        page: DesktopHomePage(
+          key: const ValueKey(kTabLabelHomePage),
+        )));" \
+"        page: bind.isOutgoingOnly()
+            ? const SyntlyAdminRoot(key: ValueKey(kTabLabelHomePage))
+            : DesktopHomePage(
+                key: const ValueKey(kTabLabelHomePage),
+              )));"
+
 echo "== Opis pliku .exe (Windows) =="
 RC=flutter/windows/runner/Runner.rc
 zamien "$RC" '"CompanyName", "Purslane Tech Pte. Ltd."' '"CompanyName", "Syntly"'
