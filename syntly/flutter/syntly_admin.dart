@@ -682,7 +682,8 @@ Widget syntlyLogo({double size = 30, bool onDark = false}) {
     height: size,
     child: Container(
       decoration: BoxDecoration(
-          color: onDark ? Colors.white : SC.navy,
+          color: Colors.white,
+          border: onDark ? null : Border.all(color: SC.border),
           borderRadius: BorderRadius.circular(size * 0.22)),
       padding: EdgeInsets.all(size * 0.14),
       child: SvgPicture.asset('assets/icon.svg'),
@@ -1326,6 +1327,7 @@ class _GroupsPanel extends StatelessWidget {
       child: Obx(() {
         final manager = _c.isManager;
         final all = _c.devices;
+        _c.sel.value; // podświetlenie wybranej grupy
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
