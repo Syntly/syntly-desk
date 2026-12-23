@@ -1528,7 +1528,7 @@ Future<bool?> _confirm(BuildContext context, String title, String text,
           ElevatedButton(
               style: danger
                   ? _primaryBtn().copyWith(
-                      backgroundColor: const MaterialStatePropertyAll(SC.danger))
+                      backgroundColor: const WidgetStatePropertyAll(SC.danger))
                   : _primaryBtn(),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(action)),
@@ -2676,7 +2676,7 @@ class _ManagePageState extends State<_ManagePage> {
   @override
   Widget build(BuildContext context) {
     final me = _c.me.value!;
-    final tabBtn = (String k, String label) => Padding(
+    Widget tabBtn(String k, String label) => Padding(
           padding: const EdgeInsets.only(right: 6),
           child: OutlinedButton(
               style: _outlineBtn(on: _tab == k),
