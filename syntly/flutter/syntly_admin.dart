@@ -27,30 +27,37 @@ import 'package:window_manager/window_manager.dart';
 // ======================================================================
 
 class SC {
-  static const navy = Color(0xFF0B1D36);
-  static const navy2 = Color(0xFF122A47);
-  static const primary = Color(0xFF2A6291);
-  static const primaryDark = Color(0xFF224E74);
-  static const accent = Color(0xFF5AA9E6);
-  static const bg = Color(0xFFF4F6F9);
-  static const card = Colors.white;
-  static const border = Color(0xFFE2E8F0);
-  static const borderStrong = Color(0xFFCBD5E1);
-  static const rowLine = Color(0xFFEEF2F6);
-  static const text = Color(0xFF0B1D36);
-  static const text2 = Color(0xFF334155);
-  static const muted = Color(0xFF5B6B7F);
-  static const navText = Color(0xFFDCE6F0);
-  static const green = Color(0xFF1F9D55);
-  static const greenBg = Color(0xFFE3F5EA);
-  static const greenText = Color(0xFF146C3C);
-  static const grey = Color(0xFF94A3B8);
-  static const greyBg = Color(0xFFEEF1F5);
-  static const greyText = Color(0xFF475569);
-  static const selBg = Color(0xFFEAF2FA);
-  static const selText = Color(0xFF1D4A6E);
-  static const pickedBg = Color(0xFFEEF5FC);
-  static const danger = Color(0xFFB42318);
+  /// Ustawiane w SyntlyAdminRoot z motywu aplikacji (Ustawienia → Motyw).
+  static bool dark = false;
+  static Color get navy => dark ? const Color(0xFF09111F) : const Color(0xFF0B1D36);
+  static Color get navy2 => dark ? const Color(0xFF122A47) : const Color(0xFF122A47);
+  static Color get primary => dark ? const Color(0xFF3374AD) : const Color(0xFF2A6291);
+  static Color get primaryDark => dark ? const Color(0xFF2A6291) : const Color(0xFF224E74);
+  static Color get accent => dark ? const Color(0xFF5AA9E6) : const Color(0xFF5AA9E6);
+  static Color get bg => dark ? const Color(0xFF0F1722) : const Color(0xFFF4F6F9);
+  static Color get card => dark ? const Color(0xFF162130) : Colors.white;
+  static Color get border => dark ? const Color(0xFF263345) : const Color(0xFFE2E8F0);
+  static Color get borderStrong => dark ? const Color(0xFF35445A) : const Color(0xFFCBD5E1);
+  static Color get rowLine => dark ? const Color(0xFF1E2A3A) : const Color(0xFFEEF2F6);
+  static Color get text => dark ? const Color(0xFFE6EDF5) : const Color(0xFF0B1D36);
+  static Color get text2 => dark ? const Color(0xFFC3CEDB) : const Color(0xFF334155);
+  static Color get muted => dark ? const Color(0xFF8D9DB2) : const Color(0xFF5B6B7F);
+  static Color get navText => dark ? const Color(0xFFDCE6F0) : const Color(0xFFDCE6F0);
+  static Color get green => dark ? const Color(0xFF2FB36B) : const Color(0xFF1F9D55);
+  static Color get greenBg => dark ? const Color(0xFF123A27) : const Color(0xFFE3F5EA);
+  static Color get greenText => dark ? const Color(0xFF7BDBA3) : const Color(0xFF146C3C);
+  static Color get grey => dark ? const Color(0xFF6B7A90) : const Color(0xFF94A3B8);
+  static Color get greyBg => dark ? const Color(0xFF243245) : const Color(0xFFEEF1F5);
+  static Color get greyText => dark ? const Color(0xFFA9B5C4) : const Color(0xFF475569);
+  static Color get selBg => dark ? const Color(0xFF1C3550) : const Color(0xFFEAF2FA);
+  static Color get selText => dark ? const Color(0xFFA6CDF0) : const Color(0xFF1D4A6E);
+  static Color get pickedBg => dark ? const Color(0xFF1A2E47) : const Color(0xFFEEF5FC);
+  static Color get danger => dark ? const Color(0xFFF97066) : const Color(0xFFB42318);
+  static Color get errBg => dark ? const Color(0xFF3A1D1B) : SC.errBg;
+  static Color get errBorder => dark ? const Color(0xFF6B2C28) : const SC.errBorder;
+  static Color get dropHover => dark ? const Color(0xFF24476B) : SC.dropHover;
+  static Color get rowHover => dark ? const Color(0xFF1B2838) : SC.rowHover;
+  static Color get dashed => dark ? const Color(0xFF4A5B72) : const SC.dashed;
 }
 
 const kSyntlyGroupColors = <String>[
@@ -61,21 +68,26 @@ const kSyntlyGroupColors = <String>[
   '#DB2777'
 ];
 
-Color hexColor(String hex, {Color fallback = SC.primary}) {
+Color hexColor(String hex, {Color? fallback}) {
   final h = hex.replaceAll('#', '');
-  if (h.length != 6) return fallback;
+  if (h.length != 6) return fallback ?? SC.primary;
   final v = int.tryParse(h, radix: 16);
-  if (v == null) return fallback;
+  if (v == null) return fallback ?? SC.primary;
   return Color(0xFF000000 | v);
 }
 
 ThemeData _syntlyTheme(BuildContext context) {
+  final b = SC.dark ? Brightness.dark : Brightness.light;
   final base = ThemeData(
-    brightness: Brightness.light,
+    brightness: b,
     useMaterial3: false,
     colorScheme: ColorScheme.fromSeed(
-        seedColor: SC.primary, brightness: Brightness.light, primary: SC.primary),
+        seedColor: SC.primary, brightness: b, primary: SC.primary, surface: SC.card),
     scaffoldBackgroundColor: SC.bg,
+    canvasColor: SC.card,
+    cardColor: SC.card,
+    dialogBackgroundColor: SC.card,
+    popupMenuTheme: PopupMenuThemeData(color: SC.card, textStyle: TextStyle(color: SC.text)),
     dividerColor: SC.border,
     fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
   );
@@ -84,20 +96,20 @@ ThemeData _syntlyTheme(BuildContext context) {
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
       filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-      hintStyle: const TextStyle(color: SC.grey, fontSize: 14),
+      fillColor: SC.card,
+      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      hintStyle: TextStyle(color: SC.grey, fontSize: 14),
       border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: SC.borderStrong)),
+          borderSide: BorderSide(color: SC.borderStrong)),
       enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: SC.borderStrong)),
+          borderSide: BorderSide(color: SC.borderStrong)),
       focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: SC.accent, width: 2)),
+          borderSide: BorderSide(color: SC.accent, width: 2)),
     ),
-    tooltipTheme: const TooltipThemeData(waitDuration: Duration(milliseconds: 500)),
+    tooltipTheme: TooltipThemeData(waitDuration: Duration(milliseconds: 500)),
   );
 }
 
@@ -106,9 +118,9 @@ ButtonStyle _primaryBtn({double height = 40}) => ElevatedButton.styleFrom(
       foregroundColor: Colors.white,
       elevation: 0,
       minimumSize: Size(0, height),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(horizontal: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      textStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     );
 
 ButtonStyle _quietBtn({double height = 40}) => ElevatedButton.styleFrom(
@@ -116,20 +128,20 @@ ButtonStyle _quietBtn({double height = 40}) => ElevatedButton.styleFrom(
       foregroundColor: SC.greyText,
       elevation: 0,
       minimumSize: Size(0, height),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(horizontal: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      textStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     );
 
 ButtonStyle _outlineBtn({double height = 40, bool on = false}) =>
     OutlinedButton.styleFrom(
       foregroundColor: on ? SC.selText : SC.text2,
-      backgroundColor: on ? SC.selBg : Colors.white,
+      backgroundColor: on ? SC.selBg : SC.card,
       minimumSize: Size(0, height),
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      padding: EdgeInsets.symmetric(horizontal: 14),
       side: BorderSide(color: on ? SC.primary : SC.borderStrong),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      textStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     );
 
 String plDevices(int n) {
@@ -443,7 +455,7 @@ class SyntlyAdminController extends GetxController {
       tiles.value = bind.mainGetLocalOption(key: 'syntly-view') == 'tiles';
     } catch (_) {}
     refreshAll();
-    _timer = Timer.periodic(const Duration(seconds: 20), (_) => refreshDevices());
+    _timer = Timer.periodic(Duration(seconds: 20), (_) => refreshDevices());
   }
 
   @override
@@ -639,7 +651,7 @@ class _SyntlyAdminRootState extends State<SyntlyAdminRoot> {
       if (await windowManager.isMaximized()) return;
       final size = await windowManager.getSize();
       if (!loggedIn) {
-        await windowManager.setSize(const Size(440, 680));
+        await windowManager.setSize(Size(440, 680));
         await windowManager.center();
       } else if (!first || size.width < 1000 || size.height < 640) {
         await windowManager.setSize(Size(max(size.width, 1280), max(size.height, 820)));
@@ -653,16 +665,21 @@ class _SyntlyAdminRootState extends State<SyntlyAdminRoot> {
     // Oryginalna strona główna musi działać (niewidoczna): rejestruje stan, którego
     // używają ustawienia, i obsługuje komunikaty z okien połączeń i zasobnika.
     return Stack(fit: StackFit.expand, children: [
-      const Offstage(child: DesktopHomePage(key: ValueKey('syntly-hidden-home'))),
+      Offstage(child: DesktopHomePage(key: ValueKey('syntly-hidden-home'))),
       _buildUi(context),
     ]);
   }
 
   Widget _buildUi(BuildContext context) {
+    SC.dark = Theme.of(context).brightness == Brightness.dark;
+    return KeyedSubtree(key: ValueKey('syntly-theme-${SC.dark}'), child: _themed(context));
+  }
+
+  Widget _themed(BuildContext context) {
     return Theme(
       data: _syntlyTheme(context),
       child: DefaultTextStyle(
-        style: const TextStyle(color: SC.text, fontSize: 14),
+        style: TextStyle(color: SC.text, fontSize: 14),
         child: Obx(() {
           final loggedIn = gFFI.userModel.userName.value.isNotEmpty;
           WidgetsBinding.instance.addPostFrameCallback((_) => _fitWindow(loggedIn));
@@ -670,12 +687,12 @@ class _SyntlyAdminRootState extends State<SyntlyAdminRoot> {
             if (Get.isRegistered<SyntlyAdminController>()) {
               Get.delete<SyntlyAdminController>();
             }
-            return const SyntlyLoginPage();
+            return SyntlyLoginPage();
           }
           if (!Get.isRegistered<SyntlyAdminController>()) {
             Get.put(SyntlyAdminController());
           }
-          return const SyntlyHome();
+          return SyntlyHome();
         }),
       ),
     );
@@ -785,47 +802,47 @@ class _SyntlyLoginPageState extends State<SyntlyLoginPage> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: SC.card,
       alignment: Alignment.center,
       child: SingleChildScrollView(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380),
+          constraints: BoxConstraints(maxWidth: 380),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(32, 28, 32, 20),
+            padding: EdgeInsets.fromLTRB(32, 28, 32, 20),
             child: AutofillGroup(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Center(child: syntlyLogo(size: 56)),
-                  const SizedBox(height: 16),
-                  const Text('Zaloguj się',
+                  SizedBox(height: 16),
+                  Text('Zaloguj się',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  const Text('Konto technika Syntly Desk',
+                  SizedBox(height: 6),
+                  Text('Konto technika Syntly Desk',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 14, color: SC.greyText)),
-                  const SizedBox(height: 26),
-                  const Text('Login lub e-mail',
+                  SizedBox(height: 26),
+                  Text('Login lub e-mail',
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   TextField(
                     controller: _user,
                     focusNode: _userFocus,
-                    autofillHints: const [AutofillHints.username],
+                    autofillHints: [AutofillHints.username],
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(hintText: 'np. jan.kowalski'),
+                    decoration: InputDecoration(hintText: 'np. jan.kowalski'),
                     onSubmitted: (_) => _passFocus.requestFocus(),
                   ),
-                  const SizedBox(height: 16),
-                  const Text('Hasło',
+                  SizedBox(height: 16),
+                  Text('Hasło',
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   TextField(
                     controller: _pass,
                     focusNode: _passFocus,
                     obscureText: !_showPass,
-                    autofillHints: const [AutofillHints.password],
+                    autofillHints: [AutofillHints.password],
                     decoration: InputDecoration(
                       hintText: '••••••••',
                       suffixIcon: IconButton(
@@ -838,36 +855,36 @@ class _SyntlyLoginPageState extends State<SyntlyLoginPage> {
                     onSubmitted: (_) => _login(),
                   ),
                   if (_error != null) ...[
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3F2),
+                          color: SC.errBg,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFFECDCA))),
+                          border: Border.all(color: SC.errBorder)),
                       child: Text(_error!,
-                          style: const TextStyle(color: SC.danger, fontSize: 13)),
+                          style: TextStyle(color: SC.danger, fontSize: 13)),
                     ),
                   ],
-                  const SizedBox(height: 20),
+                  SizedBox(height: 20),
                   ElevatedButton(
                     style: _primaryBtn(height: 46),
                     onPressed: _busy ? null : _login,
                     child: _busy
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
                                 strokeWidth: 2, color: Colors.white))
-                        : const Text('Zaloguj', style: TextStyle(fontSize: 15)),
+                        : Text('Zaloguj', style: TextStyle(fontSize: 15)),
                   ),
-                  const SizedBox(height: 28),
-                  const Text(
+                  SizedBox(height: 28),
+                  Text(
                       'Nie masz konta? Konto zakłada administrator Twojej firmy w aplikacji Syntly Desk Admin.',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 13, color: SC.greyText, height: 1.5)),
-                  const SizedBox(height: 10),
-                  const Row(
+                  SizedBox(height: 10),
+                  Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(Icons.lock_outline, size: 14, color: SC.muted),
@@ -900,18 +917,18 @@ class SyntlyHome extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _Sidebar(),
+          _Sidebar(),
           Expanded(
             child: Obx(() {
               switch (_c.page.value) {
                 case SPage.connect:
-                  return const _ConnectPage();
+                  return _ConnectPage();
                 case SPage.history:
-                  return const _HistoryPage();
+                  return _HistoryPage();
                 case SPage.manage:
-                  return _c.isManager ? const _ManagePage() : const _DevicesPage();
+                  return _c.isManager ? _ManagePage() : _DevicesPage();
                 default:
-                  return const _DevicesPage();
+                  return _DevicesPage();
               }
             }),
           ),
@@ -926,7 +943,7 @@ class _Sidebar extends StatelessWidget {
 
   Widget _item(IconData icon, String label, bool on, VoidCallback onTap) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: EdgeInsets.only(bottom: 4),
       child: Material(
         color: on ? SC.primary : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
@@ -935,10 +952,10 @@ class _Sidebar extends StatelessWidget {
           hoverColor: Colors.white.withOpacity(0.07),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             child: Row(children: [
               Icon(icon, size: 20, color: on ? Colors.white : SC.navText),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: Text(label,
                     overflow: TextOverflow.ellipsis,
@@ -959,7 +976,7 @@ class _Sidebar extends StatelessWidget {
     return Container(
       width: 216,
       color: SC.navy,
-      padding: const EdgeInsets.fromLTRB(12, 18, 12, 14),
+      padding: EdgeInsets.fromLTRB(12, 18, 12, 14),
       child: Obx(() {
         final p = _c.page.value;
         final me = _c.me.value;
@@ -967,11 +984,11 @@ class _Sidebar extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 22),
+              padding: EdgeInsets.fromLTRB(8, 4, 8, 22),
               child: Row(children: [
                 syntlyLogo(size: 30, onDark: true),
-                const SizedBox(width: 10),
-                const Column(
+                SizedBox(width: 10),
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Syntly Desk',
@@ -991,14 +1008,14 @@ class _Sidebar extends StatelessWidget {
             if (me?.isManager ?? false)
               _item(Icons.group_outlined, 'Zarządzanie', p == SPage.manage,
                   () => _c.page.value = SPage.manage),
-            const Spacer(),
+            Spacer(),
             _item(Icons.settings_outlined, 'Ustawienia', false,
                 () => DesktopTabPage.onAddSetting()),
             _item(Icons.help_outline, 'Pomoc', false,
                 () => launchUrl(Uri.parse('https://syntly.pl'))),
-            const SizedBox(height: 8),
-            const Divider(color: Color(0x33FFFFFF), height: 1),
-            const SizedBox(height: 10),
+            SizedBox(height: 8),
+            Divider(color: Color(0x33FFFFFF), height: 1),
+            SizedBox(height: 10),
             if (me != null) _AccountTile(me: me),
           ],
         );
@@ -1023,7 +1040,7 @@ class _AccountTile extends StatelessWidget {
             .join();
     return PopupMenuButton<String>(
       tooltip: 'Konto',
-      offset: const Offset(0, -90),
+      offset: Offset(0, -90),
       onSelected: (v) async {
         if (v == 'logout') {
           await gFFI.userModel.logOut();
@@ -1033,36 +1050,36 @@ class _AccountTile extends StatelessWidget {
         PopupMenuItem<String>(
           enabled: false,
           child: Text('${me.roleLabel}\n${me.tenantName}',
-              style: const TextStyle(fontSize: 12, color: SC.muted)),
+              style: TextStyle(fontSize: 12, color: SC.muted)),
         ),
-        const PopupMenuItem<String>(value: 'logout', child: Text('Wyloguj')),
+        PopupMenuItem<String>(value: 'logout', child: Text('Wyloguj')),
       ],
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         child: Row(children: [
           CircleAvatar(
             radius: 16,
             backgroundColor: SC.primary,
             child: Text(initials,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600)),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(me.displayName,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
                 Text(me.tenantName,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Color(0xFF9DB3C8), fontSize: 12)),
+                    style: TextStyle(color: Color(0xFF9DB3C8), fontSize: 12)),
               ],
             ),
           ),
-          const Icon(Icons.unfold_more, size: 16, color: Color(0xFF9DB3C8)),
+          Icon(Icons.unfold_more, size: 16, color: Color(0xFF9DB3C8)),
         ]),
       ),
     );
@@ -1082,9 +1099,9 @@ class _PageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(28, 14, 28, 14),
-      decoration: const BoxDecoration(
-          color: Colors.white, border: Border(bottom: BorderSide(color: SC.border))),
+      padding: EdgeInsets.fromLTRB(28, 14, 28, 14),
+      decoration: BoxDecoration(
+          color: SC.card, border: Border(bottom: BorderSide(color: SC.border))),
       child: Row(children: [
         Expanded(
           child: Column(
@@ -1093,9 +1110,9 @@ class _PageHeader extends StatelessWidget {
             children: [
               Text(title,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
               if (subtitle != null)
-                Text(subtitle!, style: const TextStyle(fontSize: 13, color: SC.muted)),
+                Text(subtitle!, style: TextStyle(fontSize: 13, color: SC.muted)),
             ],
           ),
         ),
@@ -1113,27 +1130,27 @@ class _StatusBar extends StatelessWidget {
     return Obx(() {
       final err = _c.error.value;
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 11),
-        decoration: const BoxDecoration(
-            color: Colors.white, border: Border(top: BorderSide(color: SC.border))),
+        padding: EdgeInsets.symmetric(horizontal: 28, vertical: 11),
+        decoration: BoxDecoration(
+            color: SC.card, border: Border(top: BorderSide(color: SC.border))),
         child: Row(children: [
           Container(
             width: 9,
             height: 9,
             decoration: BoxDecoration(
-                color: err.isEmpty ? SC.green : const Color(0xFFD97706),
+                color: err.isEmpty ? SC.green : Color(0xFFD97706),
                 shape: BoxShape.circle),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(
             child: Text(
                 err.isEmpty
                     ? 'Gotowy do połączenia · szyfrowanie end-to-end'
                     : 'Problem z serwerem: $err',
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, color: SC.text2)),
+                style: TextStyle(fontSize: 13, color: SC.text2)),
           ),
-          const Text('desk.syntly.pl', style: TextStyle(fontSize: 13, color: SC.muted)),
+          Text('desk.syntly.pl', style: TextStyle(fontSize: 13, color: SC.muted)),
         ]),
       );
     });
@@ -1148,11 +1165,11 @@ Widget _checkbox(bool on, VoidCallback onTap, {String? tooltip}) {
       width: 18,
       height: 18,
       decoration: BoxDecoration(
-        color: on ? SC.primary : Colors.white,
+        color: on ? SC.primary : SC.card,
         borderRadius: BorderRadius.circular(5),
         border: on ? null : Border.all(color: SC.grey, width: 1.5),
       ),
-      child: on ? const Icon(Icons.check, size: 14, color: Colors.white) : null,
+      child: on ? Icon(Icons.check, size: 14, color: Colors.white) : null,
     ),
   );
   return Semantics(
@@ -1169,7 +1186,7 @@ Widget _dot(Color c, {double size = 10}) => Container(
 
 Widget _statusPill(bool online) => Container(
       height: 26,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: EdgeInsets.symmetric(horizontal: 10),
       alignment: Alignment.center,
       decoration: BoxDecoration(
           color: online ? SC.greenBg : SC.greyBg,
@@ -1201,7 +1218,7 @@ Widget _deviceIcon(SDevice d, {double size = 36}) {
         decoration: BoxDecoration(
           color: d.online ? SC.green : SC.grey,
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 2),
+          border: Border.all(color: SC.card, width: 2),
         ),
       ),
     ),
@@ -1224,7 +1241,7 @@ class _DevicesPage extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _GroupsPanel(),
+        _GroupsPanel(),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1235,13 +1252,13 @@ class _DevicesPage extends StatelessWidget {
                 return _PageHeader(
                   title: _c.title,
                   subtitle: '${scoped.length} ${plDevices(scoped.length)} · $on online',
-                  trailing: const _SearchField(),
+                  trailing: _SearchField(),
                 );
               }),
-              const _Toolbar(),
-              const _BulkBar(),
-              const Expanded(child: _DeviceArea()),
-              const _StatusBar(),
+              _Toolbar(),
+              _BulkBar(),
+              Expanded(child: _DeviceArea()),
+              _StatusBar(),
             ],
           ),
         ),
@@ -1276,7 +1293,7 @@ class _SearchFieldState extends State<_SearchField> {
       width: 420,
       child: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () {
+          SingleActivator(LogicalKeyboardKey.escape): () {
             _ctl.clear();
             _c.query.value = '';
           },
@@ -1287,12 +1304,12 @@ class _SearchFieldState extends State<_SearchField> {
           onSubmitted: _submit,
           decoration: InputDecoration(
             hintText: 'Wyszukaj lub wpisz ID i naciśnij Enter',
-            prefixIcon: const Icon(Icons.search, size: 18, color: SC.muted),
+            prefixIcon: Icon(Icons.search, size: 18, color: SC.muted),
             suffixIcon: _ctl.text.isEmpty
                 ? null
                 : IconButton(
                     tooltip: 'Wyczyść',
-                    icon: const Icon(Icons.close, size: 16, color: SC.muted),
+                    icon: Icon(Icons.close, size: 16, color: SC.muted),
                     onPressed: () {
                       _ctl.clear();
                       _c.query.value = '';
@@ -1301,10 +1318,10 @@ class _SearchFieldState extends State<_SearchField> {
                   ),
             border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: SC.borderStrong)),
+                borderSide: BorderSide(color: SC.borderStrong)),
             enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: SC.borderStrong)),
+                borderSide: BorderSide(color: SC.borderStrong)),
           ),
         ),
       ),
@@ -1318,9 +1335,9 @@ class _GroupsPanel extends StatelessWidget {
   const _GroupsPanel();
 
   Widget _heading(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(10, 14, 10, 8),
+        padding: EdgeInsets.fromLTRB(10, 14, 10, 8),
         child: Text(t.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.6,
@@ -1331,9 +1348,9 @@ class _GroupsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 230,
-      decoration: const BoxDecoration(
-          color: Colors.white, border: Border(right: BorderSide(color: SC.border))),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 14),
+      decoration: BoxDecoration(
+          color: SC.card, border: Border(right: BorderSide(color: SC.border))),
+      padding: EdgeInsets.fromLTRB(12, 8, 12, 14),
       child: Obx(() {
         final manager = _c.isManager;
         final all = _c.devices;
@@ -1369,27 +1386,27 @@ class _GroupsPanel extends StatelessWidget {
                     ),
                   if (_c.groups.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.all(10),
+                      padding: EdgeInsets.all(10),
                       child: Text(
                           manager
                               ? 'Nie ma jeszcze grup. Utwórz grupę dla każdej firmy klienta.'
                               : 'Nie masz dostępu do żadnej grupy. Poproś administratora firmy.',
-                          style: const TextStyle(fontSize: 12, color: SC.muted, height: 1.5)),
+                          style: TextStyle(fontSize: 12, color: SC.muted, height: 1.5)),
                     ),
                   if (manager) ...[
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: SC.primary,
-                        minimumSize: const Size(0, 42),
-                        side: const BorderSide(color: Color(0xFFA9B8C8)),
+                        minimumSize: Size(0, 42),
+                        side: BorderSide(color: SC.dashed),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10)),
                         textStyle:
-                            const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                            TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                       ),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Nowa grupa'),
+                      icon: Icon(Icons.add, size: 18),
+                      label: Text('Nowa grupa'),
                       onPressed: () => showGroupDialog(context),
                     ),
                   ],
@@ -1397,7 +1414,7 @@ class _GroupsPanel extends StatelessWidget {
               ),
             ),
             if (manager)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(10, 12, 10, 0),
                 child: Text(
                     'Nowe urządzenia klientów trafiają do „Nieprzypisane”. Przeciągnij je myszką na grupę.',
@@ -1429,7 +1446,7 @@ class _GroupItem extends StatelessWidget {
     final on = _c.sel.value == keyId;
     Widget tile(bool hover) => Material(
           color: hover
-              ? const Color(0xFFD6E8F7)
+              ? SC.dropHover
               : on
                   ? SC.selBg
                   : Colors.transparent,
@@ -1445,9 +1462,9 @@ class _GroupItem extends StatelessWidget {
                 : (e) => _groupMenu(context, group!, e.globalPosition),
             child: Container(
               height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: EdgeInsets.symmetric(horizontal: 10),
               child: Row(children: [
-                if (color != null) ...[_dot(color!), const SizedBox(width: 10)],
+                if (color != null) ...[_dot(color!), SizedBox(width: 10)],
                 Expanded(
                   child: Text(name,
                       overflow: TextOverflow.ellipsis,
@@ -1457,7 +1474,7 @@ class _GroupItem extends StatelessWidget {
                           fontWeight: on ? FontWeight.w600 : FontWeight.w500)),
                 ),
                 Text('$count',
-                    style: const TextStyle(fontSize: 13, color: SC.muted)),
+                    style: TextStyle(fontSize: 13, color: SC.muted)),
                 if (group != null)
                   SizedBox(
                     width: 26,
@@ -1465,7 +1482,7 @@ class _GroupItem extends StatelessWidget {
                       padding: EdgeInsets.zero,
                       splashRadius: 14,
                       tooltip: 'Opcje grupy',
-                      icon: const Icon(Icons.more_vert, size: 16, color: SC.muted),
+                      icon: Icon(Icons.more_vert, size: 16, color: SC.muted),
                       onPressed: () {
                         final box = context.findRenderObject() as RenderBox;
                         final pos = box.localToGlobal(Offset(box.size.width, 20));
@@ -1493,7 +1510,7 @@ Future<void> _groupMenu(BuildContext context, SGroup g, Offset pos) async {
   final v = await showMenu<String>(
     context: context,
     position: RelativeRect.fromLTRB(pos.dx, pos.dy, pos.dx + 1, pos.dy + 1),
-    items: const [
+    items: [
       PopupMenuItem(value: 'edit', child: Text('Zmień nazwę lub kolor')),
       PopupMenuItem(
           value: 'delete',
@@ -1526,19 +1543,19 @@ Future<bool?> _confirm(BuildContext context, String title, String text,
       data: _syntlyTheme(context),
       child: AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        title: Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         content: SizedBox(
             width: 400,
-            child: Text(text, style: const TextStyle(color: SC.greyText, height: 1.5))),
+            child: Text(text, style: TextStyle(color: SC.greyText, height: 1.5))),
         actions: [
           OutlinedButton(
               style: _outlineBtn(),
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Anuluj')),
+              child: Text('Anuluj')),
           ElevatedButton(
               style: danger
                   ? _primaryBtn().copyWith(
-                      backgroundColor: const WidgetStatePropertyAll(SC.danger))
+                      backgroundColor: WidgetStatePropertyAll(SC.danger))
                   : _primaryBtn(),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(action)),
@@ -1593,34 +1610,34 @@ Future<void> showGroupDialog(BuildContext context,
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text(group == null ? 'Nowa grupa' : 'Edytuj grupę',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
           content: SizedBox(
             width: 400,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                     'Jedna grupa = jedna firma klienta. Urządzenia z grupy widzą tylko technicy, którym dasz do niej dostęp.',
                     style: TextStyle(fontSize: 14, color: SC.greyText, height: 1.5)),
-                const SizedBox(height: 18),
-                const Text('Nazwa grupy',
+                SizedBox(height: 18),
+                Text('Nazwa grupy',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 TextField(
                   controller: name,
                   autofocus: true,
-                  decoration: const InputDecoration(hintText: 'np. Przychodnia Zdrowie'),
+                  decoration: InputDecoration(hintText: 'np. Przychodnia Zdrowie'),
                   onSubmitted: (_) => save(),
                 ),
-                const SizedBox(height: 16),
-                const Text('Kolor',
+                SizedBox(height: 16),
+                Text('Kolor',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Row(children: [
                   for (final c in kSyntlyGroupColors)
                     Padding(
-                      padding: const EdgeInsets.only(right: 10),
+                      padding: EdgeInsets.only(right: 10),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(10),
                         onTap: () => setState(() => color = c),
@@ -1631,8 +1648,8 @@ Future<void> showGroupDialog(BuildContext context,
                             color: hexColor(c),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                                color: color == c ? SC.navy : Colors.white, width: 3),
-                            boxShadow: const [
+                                color: color == c ? SC.text : SC.card, width: 3),
+                            boxShadow: [
                               BoxShadow(color: SC.borderStrong, spreadRadius: 1)
                             ],
                           ),
@@ -1641,17 +1658,17 @@ Future<void> showGroupDialog(BuildContext context,
                     ),
                 ]),
                 if (group == null && withRowIds != null && withRowIds.isNotEmpty) ...[
-                  const SizedBox(height: 16),
+                  SizedBox(height: 16),
                   Row(children: [
                     _checkbox(addPicked, () => setState(() => addPicked = !addPicked)),
-                    const SizedBox(width: 10),
+                    SizedBox(width: 10),
                     Text('Dodaj zaznaczone (${withRowIds.length}) do nowej grupy',
-                        style: const TextStyle(color: SC.text2)),
+                        style: TextStyle(color: SC.text2)),
                   ]),
                 ],
                 if (err != null) ...[
-                  const SizedBox(height: 12),
-                  Text(err!, style: const TextStyle(color: SC.danger, fontSize: 13)),
+                  SizedBox(height: 12),
+                  Text(err!, style: TextStyle(color: SC.danger, fontSize: 13)),
                 ],
               ],
             ),
@@ -1660,7 +1677,7 @@ Future<void> showGroupDialog(BuildContext context,
             OutlinedButton(
                 style: _outlineBtn(),
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Anuluj')),
+                child: Text('Anuluj')),
             ElevatedButton(
                 style: _primaryBtn(),
                 onPressed: busy ? null : save,
@@ -1680,11 +1697,11 @@ class _Toolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 16, 28, 12),
+      padding: EdgeInsets.fromLTRB(28, 16, 28, 12),
       child: Obx(() {
         final st = _c.status.value;
         Widget filter(String k, String label) => Padding(
-              padding: const EdgeInsets.only(right: 6),
+              padding: EdgeInsets.only(right: 6),
               child: OutlinedButton(
                   style: _outlineBtn(on: st == k),
                   onPressed: () => _c.status.value = k,
@@ -1703,10 +1720,10 @@ class _Toolbar extends StatelessWidget {
               },
               child: Container(
                 height: 32,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: EdgeInsets.symmetric(horizontal: 12),
                 child: Row(children: [
                   Icon(icon, size: 16, color: on ? Colors.white : SC.text2),
-                  const SizedBox(width: 6),
+                  SizedBox(width: 6),
                   Text(label,
                       style: TextStyle(
                           fontSize: 14,
@@ -1722,11 +1739,11 @@ class _Toolbar extends StatelessWidget {
           filter('all', 'Wszystkie'),
           filter('on', 'Online'),
           filter('off', 'Offline'),
-          const Spacer(),
+          Spacer(),
           Container(
-            padding: const EdgeInsets.all(3),
+            padding: EdgeInsets.all(3),
             decoration: BoxDecoration(
-                color: Colors.white,
+                color: SC.card,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: SC.borderStrong)),
             child: Row(children: [
@@ -1734,12 +1751,12 @@ class _Toolbar extends StatelessWidget {
               viewBtn(true, Icons.grid_view, 'Kafelki'),
             ]),
           ),
-          const SizedBox(width: 10),
-          const _ColumnsButton(),
-          const SizedBox(width: 6),
+          SizedBox(width: 10),
+          _ColumnsButton(),
+          SizedBox(width: 6),
           IconButton(
             tooltip: 'Odśwież',
-            icon: const Icon(Icons.refresh, color: SC.text2),
+            icon: Icon(Icons.refresh, color: SC.text2),
             onPressed: () => _c.refreshAll(),
           ),
         ]);
@@ -1755,7 +1772,7 @@ class _ColumnsButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
       tooltip: 'Kolumny',
-      offset: const Offset(0, 46),
+      offset: Offset(0, 46),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       onSelected: (k) {
         if (k == '_reset') {
@@ -1766,7 +1783,7 @@ class _ColumnsButton extends StatelessWidget {
         _c.saveView();
       },
       itemBuilder: (_) => [
-        const PopupMenuItem<String>(
+        PopupMenuItem<String>(
             enabled: false,
             child: Text('Pokazuj kolumny',
                 style: TextStyle(
@@ -1776,21 +1793,21 @@ class _ColumnsButton extends StatelessWidget {
             value: e.key,
             child: Row(children: [
               _checkbox(_c.cols[e.key] ?? false, () {}),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Text(e.value),
             ]),
           ),
-        const PopupMenuDivider(),
-        const PopupMenuItem<String>(value: '_reset', child: Text('Przywróć domyślne')),
+        PopupMenuDivider(),
+        PopupMenuItem<String>(value: '_reset', child: Text('Przywróć domyślne')),
       ],
       child: Container(
         height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-            color: Colors.white,
+            color: SC.card,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: SC.borderStrong)),
-        child: const Row(children: [
+        child: Row(children: [
           Icon(Icons.view_column_outlined, size: 18, color: SC.text),
           SizedBox(width: 8),
           Text('Kolumny', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
@@ -1811,19 +1828,19 @@ class _BulkBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() {
       final n = _c.picked.length;
-      if (n == 0 || !_c.isManager) return const SizedBox.shrink();
+      if (n == 0 || !_c.isManager) return SizedBox.shrink();
       return Container(
-        margin: const EdgeInsets.fromLTRB(28, 0, 28, 12),
-        padding: const EdgeInsets.fromLTRB(18, 8, 8, 8),
+        margin: EdgeInsets.fromLTRB(28, 0, 28, 12),
+        padding: EdgeInsets.fromLTRB(18, 8, 8, 8),
         decoration:
             BoxDecoration(color: SC.navy, borderRadius: BorderRadius.circular(12)),
         child: Row(children: [
           Text('Zaznaczono $n ${plDevices(n)}',
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-          const Spacer(),
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+          Spacer(),
           PopupMenuButton<int>(
             tooltip: 'Przenieś do grupy',
-            offset: const Offset(0, 44),
+            offset: Offset(0, 44),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             onSelected: (gid) async {
               if (gid == -1) {
@@ -1836,10 +1853,10 @@ class _BulkBar extends StatelessWidget {
             itemBuilder: (_) => _moveTargets(null, withNew: true),
             child: Container(
               height: 38,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              padding: EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
                   color: SC.primary, borderRadius: BorderRadius.circular(8)),
-              child: const Row(children: [
+              child: Row(children: [
                 Text('Przenieś do grupy',
                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                 SizedBox(width: 6),
@@ -1847,16 +1864,16 @@ class _BulkBar extends StatelessWidget {
               ]),
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           OutlinedButton(
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.white,
-              minimumSize: const Size(0, 38),
-              side: const BorderSide(color: Color(0x4DFFFFFF)),
+              minimumSize: Size(0, 38),
+              side: BorderSide(color: Color(0x4DFFFFFF)),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () => _c.picked.clear(),
-            child: const Text('Odznacz'),
+            child: Text('Odznacz'),
           ),
         ]),
       );
@@ -1871,8 +1888,8 @@ List<PopupMenuEntry<int>> _moveTargets(int? currentGroupId, {bool withNew = fals
         value: 0,
         child: Row(children: [
           _dot(SC.grey),
-          const SizedBox(width: 10),
-          const Text('Nieprzypisane')
+          SizedBox(width: 10),
+          Text('Nieprzypisane')
         ])));
   }
   for (final g in _c.groups) {
@@ -1881,13 +1898,13 @@ List<PopupMenuEntry<int>> _moveTargets(int? currentGroupId, {bool withNew = fals
         value: g.id,
         child: Row(children: [
           _dot(g.colorValue),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Flexible(child: Text(g.name, overflow: TextOverflow.ellipsis))
         ])));
   }
   if (withNew) {
-    items.add(const PopupMenuDivider());
-    items.add(const PopupMenuItem<int>(
+    items.add(PopupMenuDivider());
+    items.add(PopupMenuItem<int>(
         value: -1,
         child: Text('+ Nowa grupa z zaznaczonych',
             style: TextStyle(color: SC.primary, fontWeight: FontWeight.w600))));
@@ -1904,7 +1921,7 @@ class _DeviceArea extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() {
       if (_c.loading.value && _c.devices.isEmpty) {
-        return const Center(child: CircularProgressIndicator(color: SC.primary));
+        return Center(child: CircularProgressIndicator(color: SC.primary));
       }
       // odczyty, żeby Obx odświeżał listę
       _c.sortKey.value;
@@ -1916,9 +1933,9 @@ class _DeviceArea extends StatelessWidget {
       _c.picked.length;
       _c.cols.length;
       final list = _c.visible();
-      if (list.isEmpty) return const _EmptyState();
+      if (list.isEmpty) return _EmptyState();
       return Padding(
-        padding: const EdgeInsets.fromLTRB(28, 0, 28, 16),
+        padding: EdgeInsets.fromLTRB(28, 0, 28, 16),
         child: _c.tiles.value ? _DeviceTiles(list: list) : _DeviceTable(list: list),
       );
     });
@@ -1946,25 +1963,25 @@ class _EmptyState extends StatelessWidget {
           : 'Brak urządzeń w tym widoku.';
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 0, 28, 16),
+      padding: EdgeInsets.fromLTRB(28, 0, 28, 16),
       child: Align(
         alignment: Alignment.topCenter,
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 60),
+          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 60),
           decoration: BoxDecoration(
-              color: Colors.white,
+              color: SC.card,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: SC.borderStrong)),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Brak urządzeń',
+            Text('Brak urządzeń',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: BoxConstraints(maxWidth: 420),
               child: Text(text,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 14, color: SC.greyText, height: 1.5)),
+                  style: TextStyle(fontSize: 14, color: SC.greyText, height: 1.5)),
             ),
           ]),
         ),
@@ -1999,7 +2016,7 @@ List<_ColSpec> _visibleCols() {
 }
 
 Widget _cell(_ColSpec c, Widget child) {
-  final w = Padding(padding: const EdgeInsets.only(right: 12), child: child);
+  final w = Padding(padding: EdgeInsets.only(right: 12), child: child);
   if (c.width != null) return SizedBox(width: c.width, child: w);
   return Expanded(flex: c.flex, child: w);
 }
@@ -2039,7 +2056,7 @@ class _DeviceTable extends StatelessWidget {
     final allPicked = list.isNotEmpty && list.every((d) => _c.picked.contains(d.rowId));
     return Container(
       decoration: BoxDecoration(
-          color: Colors.white,
+          color: SC.card,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: SC.border)),
       clipBehavior: Clip.antiAlias,
@@ -2060,7 +2077,7 @@ class _DeviceTable extends StatelessWidget {
           ),
           Expanded(flex: 16, child: _head('name', 'Nazwa')),
           for (final c in cols) _cell(c, _head(c.key, c.label)),
-          const SizedBox(width: 140),
+          SizedBox(width: 140),
         ]),
         Expanded(
           child: ListView.builder(
@@ -2082,14 +2099,14 @@ Widget _draggable(SDevice d, Widget child) {
     feedback: Material(
       color: Colors.transparent,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
             color: SC.navy,
             borderRadius: BorderRadius.circular(8),
-            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 12)]),
+            boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 12)]),
         child: Text(
             ids.length == 1 ? d.name : '${ids.length} ${plDevices(ids.length)}',
-            style: const TextStyle(
+            style: TextStyle(
                 color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
       ),
     ),
@@ -2109,11 +2126,11 @@ class _DeviceRow extends StatelessWidget {
       case 'group':
         return Row(children: [
           _dot(_c.groupColor(d)),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           Flexible(
               child: Text(_c.groupName(d),
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: SC.text2))),
+                  style: TextStyle(color: SC.text2))),
         ]);
       default:
         final v = switch (key) {
@@ -2124,7 +2141,7 @@ class _DeviceRow extends StatelessWidget {
           'ver' => d.version,
           _ => '',
         };
-        return Text(v, overflow: TextOverflow.ellipsis, style: const TextStyle(color: SC.text2));
+        return Text(v, overflow: TextOverflow.ellipsis, style: TextStyle(color: SC.text2));
     }
   }
 
@@ -2135,9 +2152,9 @@ class _DeviceRow extends StatelessWidget {
     return _draggable(
       d,
       Material(
-        color: picked ? SC.pickedBg : Colors.white,
+        color: picked ? SC.pickedBg : SC.card,
         child: InkWell(
-          hoverColor: const Color(0xFFF7FAFC),
+          hoverColor: SC.rowHover,
           onDoubleTap: () => _connect(context, d),
           onTap: manager
               ? () => picked ? _c.picked.remove(d.rowId) : _c.picked.add(d.rowId)
@@ -2145,7 +2162,7 @@ class _DeviceRow extends StatelessWidget {
           onSecondaryTapDown: (e) => _deviceMenu(context, d, e.globalPosition),
           child: Container(
             height: 62,
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: SC.rowLine))),
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: SC.rowLine))),
             child: Row(children: [
               SizedBox(
                 width: 48,
@@ -2160,7 +2177,7 @@ class _DeviceRow extends StatelessWidget {
                 flex: 16,
                 child: Row(children: [
                   _deviceIcon(d),
-                  const SizedBox(width: 12),
+                  SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2168,13 +2185,13 @@ class _DeviceRow extends StatelessWidget {
                       children: [
                         Text(d.name,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600)),
+                            style: TextStyle(fontWeight: FontWeight.w600)),
                         Text('ID ${formatDeviceId(d.id)}',
-                            style: const TextStyle(fontSize: 12, color: SC.muted)),
+                            style: TextStyle(fontSize: 12, color: SC.muted)),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: 12),
                 ]),
               ),
               for (final c in cols) _cell(c, _value(c.key)),
@@ -2184,13 +2201,13 @@ class _DeviceRow extends StatelessWidget {
                   ElevatedButton(
                     style: d.online ? _primaryBtn(height: 36) : _quietBtn(height: 36),
                     onPressed: () => _connect(context, d),
-                    child: const Text('Połącz'),
+                    child: Text('Połącz'),
                   ),
                   Builder(
                     builder: (bctx) => IconButton(
                       tooltip: 'Więcej akcji',
                       splashRadius: 18,
-                      icon: const Icon(Icons.more_vert, size: 18, color: SC.muted),
+                      icon: Icon(Icons.more_vert, size: 18, color: SC.muted),
                       onPressed: () {
                         final box = bctx.findRenderObject() as RenderBox;
                         _deviceMenu(bctx, d,
@@ -2198,7 +2215,7 @@ class _DeviceRow extends StatelessWidget {
                       },
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  SizedBox(width: 6),
                 ]),
               ),
             ]),
@@ -2217,7 +2234,7 @@ class _DeviceTiles extends StatelessWidget {
   Widget build(BuildContext context) {
     final manager = _c.isManager;
     return GridView.builder(
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: 250, mainAxisExtent: 262, crossAxisSpacing: 14, mainAxisSpacing: 14),
       itemCount: list.length,
       itemBuilder: (ctx, i) {
@@ -2229,9 +2246,9 @@ class _DeviceTiles extends StatelessWidget {
             onDoubleTap: () => _connect(context, d),
             onSecondaryTapDown: (e) => _deviceMenu(context, d, e.globalPosition),
             child: Container(
-              padding: const EdgeInsets.all(14),
+              padding: EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: SC.card,
                 borderRadius: BorderRadius.circular(14),
                 border: Border(
                   top: BorderSide(color: _c.groupColor(d), width: 4),
@@ -2246,38 +2263,38 @@ class _DeviceTiles extends StatelessWidget {
                     _checkbox(picked, () {
                       picked ? _c.picked.remove(d.rowId) : _c.picked.add(d.rowId);
                     }, tooltip: 'Zaznacz ${d.name}'),
-                  const Spacer(),
+                  Spacer(),
                   _statusPill(d.online),
                 ]),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 _deviceIcon(d, size: 52),
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 Text(d.name,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                SizedBox(height: 4),
                 Text('ID ${formatDeviceId(d.id)} · ${d.os}',
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: SC.muted)),
-                const SizedBox(height: 6),
+                    style: TextStyle(fontSize: 12, color: SC.muted)),
+                SizedBox(height: 6),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   _dot(_c.groupColor(d)),
-                  const SizedBox(width: 6),
+                  SizedBox(width: 6),
                   Flexible(
                       child: Text(_c.groupName(d),
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13, color: SC.text2))),
+                          style: TextStyle(fontSize: 13, color: SC.text2))),
                 ]),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Text('Ostatnio online: ${seenLabel(d, _c.now.value)}',
-                    style: const TextStyle(fontSize: 12, color: SC.muted)),
-                const Spacer(),
+                    style: TextStyle(fontSize: 12, color: SC.muted)),
+                Spacer(),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
                     style: d.online ? _primaryBtn(height: 40) : _quietBtn(height: 40),
                     onPressed: () => _connect(context, d),
-                    child: const Text('Połącz'),
+                    child: Text('Połącz'),
                   ),
                 ),
               ]),
@@ -2296,15 +2313,15 @@ Future<void> _deviceMenu(BuildContext context, SDevice d, Offset pos) async {
     position: RelativeRect.fromLTRB(pos.dx, pos.dy, pos.dx + 1, pos.dy + 1),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     items: [
-      const PopupMenuItem(value: 'connect', child: Text('Połącz')),
-      const PopupMenuItem(value: 'files', child: Text('Przesyłanie plików')),
-      const PopupMenuItem(value: 'copy', child: Text('Kopiuj ID')),
+      PopupMenuItem(value: 'connect', child: Text('Połącz')),
+      PopupMenuItem(value: 'files', child: Text('Przesyłanie plików')),
+      PopupMenuItem(value: 'copy', child: Text('Kopiuj ID')),
       if (manager) ...[
-        const PopupMenuDivider(),
-        const PopupMenuItem(value: 'rename', child: Text('Zmień nazwę')),
-        const PopupMenuItem(value: 'move', child: Text('Przenieś do grupy…')),
-        const PopupMenuDivider(),
-        const PopupMenuItem(
+        PopupMenuDivider(),
+        PopupMenuItem(value: 'rename', child: Text('Zmień nazwę')),
+        PopupMenuItem(value: 'move', child: Text('Przenieś do grupy…')),
+        PopupMenuDivider(),
+        PopupMenuItem(
             value: 'delete',
             child: Text('Usuń z listy', style: TextStyle(color: SC.danger))),
       ],
@@ -2359,17 +2376,17 @@ Future<void> _renameDialog(BuildContext context, SDevice d) async {
       data: _syntlyTheme(context),
       child: AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Zmień nazwę urządzenia',
+        title: Text('Zmień nazwę urządzenia',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         content: SizedBox(
           width: 380,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('ID ${formatDeviceId(d.id)} · nazwa komputera: ${d.hostname}',
-                style: const TextStyle(fontSize: 13, color: SC.muted)),
-            const SizedBox(height: 12),
+                style: TextStyle(fontSize: 13, color: SC.muted)),
+            SizedBox(height: 12),
             TextField(controller: ctl, autofocus: true),
-            const SizedBox(height: 6),
-            const Text('Zostaw puste, aby używać nazwy komputera.',
+            SizedBox(height: 6),
+            Text('Zostaw puste, aby używać nazwy komputera.',
                 style: TextStyle(fontSize: 12, color: SC.muted)),
           ]),
         ),
@@ -2377,7 +2394,7 @@ Future<void> _renameDialog(BuildContext context, SDevice d) async {
           OutlinedButton(
               style: _outlineBtn(),
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Anuluj')),
+              child: Text('Anuluj')),
           ElevatedButton(
             style: _primaryBtn(),
             onPressed: () async {
@@ -2389,7 +2406,7 @@ Future<void> _renameDialog(BuildContext context, SDevice d) async {
                 _toast(e.message, error: true);
               }
             },
-            child: const Text('Zapisz'),
+            child: Text('Zapisz'),
           ),
         ],
       ),
@@ -2420,54 +2437,54 @@ class _ConnectPageState extends State<_ConnectPage> {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const _PageHeader(
+      _PageHeader(
           title: 'Pomoc zdalna',
           subtitle: 'Połącz się z komputerem klienta po ID i haśle z programu Syntly Desk'),
       Expanded(
         child: Center(
           child: Container(
             width: 520,
-            padding: const EdgeInsets.all(28),
+            padding: EdgeInsets.all(28),
             decoration: BoxDecoration(
-                color: Colors.white,
+                color: SC.card,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: SC.border)),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('ID klienta',
+              Text('ID klienta',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               TextField(
                 controller: _id,
                 autofocus: true,
-                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: 2),
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: 2),
                 textAlign: TextAlign.center,
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9 ]'))],
-                decoration: const InputDecoration(hintText: '000 000 000'),
+                decoration: InputDecoration(hintText: '000 000 000'),
                 onSubmitted: (_) => _go(),
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               Row(children: [
                 Expanded(
                   child: ElevatedButton(
                       style: _primaryBtn(height: 46),
                       onPressed: () => _go(),
-                      child: const Text('Połącz')),
+                      child: Text('Połącz')),
                 ),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 OutlinedButton(
                     style: _outlineBtn(height: 46),
                     onPressed: () => _go(files: true),
-                    child: const Text('Przesyłanie plików')),
+                    child: Text('Przesyłanie plików')),
               ]),
-              const SizedBox(height: 18),
-              const Text(
+              SizedBox(height: 18),
+              Text(
                   'Klient widzi ID i hasło w oknie programu Syntly Desk. Po pierwszym połączeniu urządzenie pojawi się w Twojej liście w „Nieprzypisane”.',
                   style: TextStyle(fontSize: 13, color: SC.greyText, height: 1.5)),
             ]),
           ),
         ),
       ),
-      const _StatusBar(),
+      _StatusBar(),
     ]);
   }
 }
@@ -2535,7 +2552,7 @@ class _HistoryPageState extends State<_HistoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final headStyle = const TextStyle(
+    final headStyle = TextStyle(
         fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: SC.muted);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _PageHeader(
@@ -2543,7 +2560,7 @@ class _HistoryPageState extends State<_HistoryPage> {
         subtitle: _total > 0 ? '$_total połączeń' : null,
         trailing: IconButton(
           tooltip: 'Odśwież',
-          icon: const Icon(Icons.refresh, color: SC.text2),
+          icon: Icon(Icons.refresh, color: SC.text2),
           onPressed: () {
             _rows.clear();
             _page = 0;
@@ -2553,16 +2570,16 @@ class _HistoryPageState extends State<_HistoryPage> {
       ),
       Expanded(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(28, 16, 28, 16),
+          padding: EdgeInsets.fromLTRB(28, 16, 28, 16),
           child: Container(
             decoration: BoxDecoration(
-                color: Colors.white,
+                color: SC.card,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: SC.border)),
             clipBehavior: Clip.antiAlias,
             child: Column(children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                 child: Row(children: [
                   Expanded(flex: 10, child: Text('DATA', style: headStyle)),
                   Expanded(flex: 16, child: Text('URZĄDZENIE', style: headStyle)),
@@ -2573,9 +2590,9 @@ class _HistoryPageState extends State<_HistoryPage> {
               ),
               Expanded(
                 child: _err != null && _rows.isEmpty
-                    ? Center(child: Text(_err!, style: const TextStyle(color: SC.danger)))
+                    ? Center(child: Text(_err!, style: TextStyle(color: SC.danger)))
                     : _rows.isEmpty && !_busy
-                        ? const Center(
+                        ? Center(
                             child: Text('Brak połączeń',
                                 style: TextStyle(color: SC.muted)))
                         : ListView.builder(
@@ -2583,25 +2600,25 @@ class _HistoryPageState extends State<_HistoryPage> {
                             itemBuilder: (ctx, i) {
                               if (i >= _rows.length) {
                                 return Padding(
-                                  padding: const EdgeInsets.all(12),
+                                  padding: EdgeInsets.all(12),
                                   child: Center(
                                     child: OutlinedButton(
                                         style: _outlineBtn(),
                                         onPressed: _busy ? null : _more,
-                                        child: const Text('Pokaż starsze')),
+                                        child: Text('Pokaż starsze')),
                                   ),
                                 );
                               }
                               final h = _rows[i];
                               return Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                                decoration: const BoxDecoration(
+                                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                decoration: BoxDecoration(
                                     border: Border(top: BorderSide(color: SC.rowLine))),
                                 child: Row(children: [
                                   Expanded(
                                       flex: 10,
                                       child: Text(h.createdAt,
-                                          style: const TextStyle(color: SC.text2))),
+                                          style: TextStyle(color: SC.text2))),
                                   Expanded(
                                     flex: 16,
                                     child: Column(
@@ -2609,9 +2626,9 @@ class _HistoryPageState extends State<_HistoryPage> {
                                         children: [
                                           Text(h.peerName.isEmpty ? '—' : h.peerName,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(fontWeight: FontWeight.w600)),
+                                              style: TextStyle(fontWeight: FontWeight.w600)),
                                           Text('ID ${formatDeviceId(h.peerId)}',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                   fontSize: 12, color: SC.muted)),
                                         ]),
                                   ),
@@ -2622,15 +2639,15 @@ class _HistoryPageState extends State<_HistoryPage> {
                                               ? h.technician
                                               : (h.fromName.isNotEmpty ? h.fromName : '—'),
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(color: SC.text2))),
+                                          style: TextStyle(color: SC.text2))),
                                   Expanded(
                                       flex: 8,
                                       child: Text(_duration(h),
-                                          style: const TextStyle(color: SC.text2))),
+                                          style: TextStyle(color: SC.text2))),
                                   Expanded(
                                       flex: 8,
                                       child: Text(_type(h.type),
-                                          style: const TextStyle(color: SC.text2))),
+                                          style: TextStyle(color: SC.text2))),
                                 ]),
                               );
                             },
@@ -2640,7 +2657,7 @@ class _HistoryPageState extends State<_HistoryPage> {
           ),
         ),
       ),
-      const _StatusBar(),
+      _StatusBar(),
     ]);
   }
 }
@@ -2687,7 +2704,7 @@ class _ManagePageState extends State<_ManagePage> {
   Widget build(BuildContext context) {
     final me = _c.me.value!;
     Widget tabBtn(String k, String label) => Padding(
-          padding: const EdgeInsets.only(right: 6),
+          padding: EdgeInsets.only(right: 6),
           child: OutlinedButton(
               style: _outlineBtn(on: _tab == k),
               onPressed: () => setState(() => _tab = k),
@@ -2699,7 +2716,7 @@ class _ManagePageState extends State<_ManagePage> {
         subtitle: me.isSuper ? 'Syntly · wszystkie firmy' : me.tenantName,
         trailing: ElevatedButton.icon(
           style: _primaryBtn(),
-          icon: const Icon(Icons.add, size: 18),
+          icon: Icon(Icons.add, size: 18),
           label: Text(_tab == 'tenants' ? 'Dodaj firmę' : 'Dodaj technika'),
           onPressed: () async {
             final ok = _tab == 'tenants'
@@ -2711,68 +2728,68 @@ class _ManagePageState extends State<_ManagePage> {
       ),
       if (me.isSuper)
         Padding(
-          padding: const EdgeInsets.fromLTRB(28, 16, 28, 0),
+          padding: EdgeInsets.fromLTRB(28, 16, 28, 0),
           child: Row(children: [tabBtn('users', 'Konta'), tabBtn('tenants', 'Firmy')]),
         ),
       Expanded(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(28, 16, 28, 16),
+          padding: EdgeInsets.fromLTRB(28, 16, 28, 16),
           child: _busy
-              ? const Center(child: CircularProgressIndicator(color: SC.primary))
+              ? Center(child: CircularProgressIndicator(color: SC.primary))
               : _err != null
-                  ? Center(child: Text(_err!, style: const TextStyle(color: SC.danger)))
+                  ? Center(child: Text(_err!, style: TextStyle(color: SC.danger)))
                   : _tab == 'tenants'
                       ? _tenantsTable()
                       : _usersTable(me),
         ),
       ),
-      const _StatusBar(),
+      _StatusBar(),
     ]);
   }
 
   Widget _tableBox(List<Widget> header, List<Widget> rows) {
     return Container(
       decoration: BoxDecoration(
-          color: Colors.white,
+          color: SC.card,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: SC.border)),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
         Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             child: Row(children: header)),
         Expanded(child: ListView(children: rows)),
       ]),
     );
   }
 
-  static const _hs = TextStyle(
+  static TextStyle get _hs => TextStyle(
       fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: SC.muted);
 
   Widget _usersTable(SMe me) {
     final groups = {for (final g in _c.groups) g.id: g};
     return _tableBox([
-      const Expanded(flex: 14, child: Text('OSOBA', style: _hs)),
-      const Expanded(flex: 9, child: Text('ROLA', style: _hs)),
-      const Expanded(flex: 16, child: Text('DOSTĘP DO GRUP', style: _hs)),
-      const Expanded(flex: 7, child: Text('STATUS', style: _hs)),
-      const SizedBox(width: 90),
+      Expanded(flex: 14, child: Text('OSOBA', style: _hs)),
+      Expanded(flex: 9, child: Text('ROLA', style: _hs)),
+      Expanded(flex: 16, child: Text('DOSTĘP DO GRUP', style: _hs)),
+      Expanded(flex: 7, child: Text('STATUS', style: _hs)),
+      SizedBox(width: 90),
     ], [
       for (final u in _users)
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           decoration:
-              const BoxDecoration(border: Border(top: BorderSide(color: SC.rowLine))),
+              BoxDecoration(border: Border(top: BorderSide(color: SC.rowLine))),
           child: Row(children: [
             Expanded(
               flex: 14,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(u.displayName + (u.id == me.id ? ' (Ty)' : ''),
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                    style: TextStyle(fontWeight: FontWeight.w600)),
                 Text(u.email.isNotEmpty ? '${u.username} · ${u.email}' : u.username,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: SC.muted)),
+                    style: TextStyle(fontSize: 12, color: SC.muted)),
               ]),
             ),
             Expanded(
@@ -2781,22 +2798,22 @@ class _ManagePageState extends State<_ManagePage> {
                     u.isAdmin
                         ? (u.tenantId == 0 ? 'Superadministrator' : 'Administrator')
                         : 'Technik',
-                    style: const TextStyle(color: SC.text2))),
+                    style: TextStyle(color: SC.text2))),
             Expanded(
               flex: 16,
               child: u.isAdmin
-                  ? const Text('Wszystkie urządzenia firmy',
+                  ? Text('Wszystkie urządzenia firmy',
                       style: TextStyle(color: SC.text2))
                   : u.groupIds.isEmpty
-                      ? const Text('Brak dostępu', style: TextStyle(color: SC.danger))
+                      ? Text('Brak dostępu', style: TextStyle(color: SC.danger))
                       : Wrap(spacing: 6, runSpacing: 4, children: [
                           for (final gid in u.groupIds)
                             if (groups[gid] != null)
                               Row(mainAxisSize: MainAxisSize.min, children: [
                                 _dot(groups[gid]!.colorValue, size: 8),
-                                const SizedBox(width: 4),
+                                SizedBox(width: 4),
                                 Text(groups[gid]!.name,
-                                    style: const TextStyle(fontSize: 13, color: SC.text2)),
+                                    style: TextStyle(fontSize: 13, color: SC.text2)),
                               ]),
                         ]),
             ),
@@ -2805,9 +2822,9 @@ class _ManagePageState extends State<_ManagePage> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                      color: u.enabled ? SC.greenBg : const Color(0xFFFEF3F2),
+                      color: u.enabled ? SC.greenBg : SC.errBg,
                       borderRadius: BorderRadius.circular(999)),
                   child: Text(u.enabled ? 'Aktywny' : 'Zablokowany',
                       style: TextStyle(
@@ -2822,7 +2839,7 @@ class _ManagePageState extends State<_ManagePage> {
               child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                 IconButton(
                   tooltip: 'Edytuj',
-                  icon: const Icon(Icons.edit_outlined, size: 18, color: SC.text2),
+                  icon: Icon(Icons.edit_outlined, size: 18, color: SC.text2),
                   onPressed: () async {
                     if (await _userDialog(context, u) == true) _load();
                   },
@@ -2830,7 +2847,7 @@ class _ManagePageState extends State<_ManagePage> {
                 if (u.id != me.id)
                   IconButton(
                     tooltip: 'Usuń konto',
-                    icon: const Icon(Icons.delete_outline, size: 18, color: SC.danger),
+                    icon: Icon(Icons.delete_outline, size: 18, color: SC.danger),
                     onPressed: () async {
                       final ok = await _confirm(context, 'Usunąć konto ${u.displayName}?',
                           'Ta osoba zostanie wylogowana i nie zaloguje się już do Syntly Desk Admin.',
@@ -2853,23 +2870,23 @@ class _ManagePageState extends State<_ManagePage> {
 
   Widget _tenantsTable() {
     return _tableBox([
-      const Expanded(flex: 16, child: Text('FIRMA', style: _hs)),
-      const Expanded(flex: 7, child: Text('KONTA', style: _hs)),
-      const Expanded(flex: 7, child: Text('URZĄDZENIA', style: _hs)),
-      const Expanded(flex: 8, child: Text('STATUS', style: _hs)),
-      const SizedBox(width: 130),
+      Expanded(flex: 16, child: Text('FIRMA', style: _hs)),
+      Expanded(flex: 7, child: Text('KONTA', style: _hs)),
+      Expanded(flex: 7, child: Text('URZĄDZENIA', style: _hs)),
+      Expanded(flex: 8, child: Text('STATUS', style: _hs)),
+      SizedBox(width: 130),
     ], [
       for (final t in _tenants)
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           decoration:
-              const BoxDecoration(border: Border(top: BorderSide(color: SC.rowLine))),
+              BoxDecoration(border: Border(top: BorderSide(color: SC.rowLine))),
           child: Row(children: [
             Expanded(
                 flex: 16,
-                child: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w600))),
-            Expanded(flex: 7, child: Text('${t.users}', style: const TextStyle(color: SC.text2))),
-            Expanded(flex: 7, child: Text('${t.devices}', style: const TextStyle(color: SC.text2))),
+                child: Text(t.name, style: TextStyle(fontWeight: FontWeight.w600))),
+            Expanded(flex: 7, child: Text('${t.users}', style: TextStyle(color: SC.text2))),
+            Expanded(flex: 7, child: Text('${t.devices}', style: TextStyle(color: SC.text2))),
             Expanded(
                 flex: 8,
                 child: Text(t.status == 1 ? 'Aktywna' : 'Zablokowana',
@@ -2909,14 +2926,14 @@ class _ManagePageState extends State<_ManagePage> {
 }
 
 String _randomPassword() {
-  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   final r = Random.secure();
   return List.generate(14, (_) => chars[r.nextInt(chars.length)]).join();
 }
 
 Widget _label(String t) => Padding(
-      padding: const EdgeInsets.only(bottom: 6, top: 14),
-      child: Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      padding: EdgeInsets.only(bottom: 6, top: 14),
+      child: Text(t, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
     );
 
 Future<bool?> _userDialog(BuildContext context, SUser? u) {
@@ -2973,7 +2990,7 @@ Future<bool?> _userDialog(BuildContext context, SUser? u) {
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text(u == null ? 'Nowy technik' : 'Edytuj konto',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(
@@ -2987,20 +3004,20 @@ Future<bool?> _userDialog(BuildContext context, SUser? u) {
                   TextField(
                       controller: login,
                       enabled: u == null,
-                      decoration: const InputDecoration(hintText: 'np. jan.kowalski')),
+                      decoration: InputDecoration(hintText: 'np. jan.kowalski')),
                   _label('E-mail (opcjonalnie)'),
                   TextField(controller: email),
                   _label(u == null ? 'Hasło' : 'Nowe hasło (zostaw puste, aby nie zmieniać)'),
                   Row(children: [
                     Expanded(child: TextField(controller: pass)),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     OutlinedButton(
                         style: _outlineBtn(height: 46),
                         onPressed: () => setState(() => pass.text = _randomPassword()),
-                        child: const Text('Wygeneruj')),
+                        child: Text('Wygeneruj')),
                   ]),
                   if (pass.text.isNotEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 6),
                       child: Text(
                           'Przekaż hasło tej osobie bezpiecznie (np. osobiście lub przez menedżer haseł).',
@@ -3013,45 +3030,45 @@ Future<bool?> _userDialog(BuildContext context, SUser? u) {
                         child: OutlinedButton(
                             style: _outlineBtn(on: !isAdmin),
                             onPressed: () => setState(() => isAdmin = false),
-                            child: const Text('Technik')),
+                            child: Text('Technik')),
                       ),
-                      const SizedBox(width: 8),
+                      SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton(
                             style: _outlineBtn(on: isAdmin),
                             onPressed: () => setState(() => isAdmin = true),
-                            child: const Text('Administrator')),
+                            child: Text('Administrator')),
                       ),
                     ])
                   else
-                    const Text('Administrator (nie możesz zmienić własnej roli)',
+                    Text('Administrator (nie możesz zmienić własnej roli)',
                         style: TextStyle(color: SC.text2)),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   Text(
                       isAdmin
                           ? 'Administrator widzi wszystkie urządzenia firmy, zarządza grupami i kontami.'
                           : 'Technik widzi i łączy się tylko z urządzeniami z wybranych grup.',
-                      style: const TextStyle(fontSize: 12, color: SC.muted)),
+                      style: TextStyle(fontSize: 12, color: SC.muted)),
                   if (!isAdmin) ...[
                     _label('Dostęp do grup'),
                     if (_c.groups.isEmpty)
-                      const Text('Najpierw utwórz grupy w zakładce Urządzenia.',
+                      Text('Najpierw utwórz grupy w zakładce Urządzenia.',
                           style: TextStyle(color: SC.muted)),
                     for (final g in _c.groups)
                       InkWell(
                         onTap: () => setState(() =>
                             groupIds.contains(g.id) ? groupIds.remove(g.id) : groupIds.add(g.id)),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          padding: EdgeInsets.symmetric(vertical: 6),
                           child: Row(children: [
                             _checkbox(groupIds.contains(g.id), () {
                               setState(() => groupIds.contains(g.id)
                                   ? groupIds.remove(g.id)
                                   : groupIds.add(g.id));
                             }),
-                            const SizedBox(width: 10),
+                            SizedBox(width: 10),
                             _dot(g.colorValue),
-                            const SizedBox(width: 8),
+                            SizedBox(width: 8),
                             Text(g.name),
                           ]),
                         ),
@@ -3061,13 +3078,13 @@ Future<bool?> _userDialog(BuildContext context, SUser? u) {
                     _label('Konto'),
                     Row(children: [
                       _checkbox(!enabled, () => setState(() => enabled = !enabled)),
-                      const SizedBox(width: 10),
-                      const Text('Zablokuj konto (osoba zostanie wylogowana)'),
+                      SizedBox(width: 10),
+                      Text('Zablokuj konto (osoba zostanie wylogowana)'),
                     ]),
                   ],
                   if (err != null) ...[
-                    const SizedBox(height: 12),
-                    Text(err!, style: const TextStyle(color: SC.danger, fontSize: 13)),
+                    SizedBox(height: 12),
+                    Text(err!, style: TextStyle(color: SC.danger, fontSize: 13)),
                   ],
                 ],
               ),
@@ -3077,7 +3094,7 @@ Future<bool?> _userDialog(BuildContext context, SUser? u) {
             OutlinedButton(
                 style: _outlineBtn(),
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Anuluj')),
+                child: Text('Anuluj')),
             ElevatedButton(
                 style: _primaryBtn(),
                 onPressed: busy ? null : save,
@@ -3123,7 +3140,7 @@ Future<bool?> _tenantDialog(BuildContext context) {
 
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Nowa firma',
+          title: Text('Nowa firma',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
           content: SizedBox(
             width: 460,
@@ -3132,7 +3149,7 @@ Future<bool?> _tenantDialog(BuildContext context) {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                       'Firma dostaje własne grupy, techników i urządzenia. Nie widzi innych firm.',
                       style: TextStyle(fontSize: 14, color: SC.greyText, height: 1.5)),
                   _label('Nazwa firmy'),
@@ -3146,15 +3163,15 @@ Future<bool?> _tenantDialog(BuildContext context) {
                   _label('Hasło startowe'),
                   Row(children: [
                     Expanded(child: TextField(controller: pass)),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     OutlinedButton(
                         style: _outlineBtn(height: 46),
                         onPressed: () => setState(() => pass.text = _randomPassword()),
-                        child: const Text('Wygeneruj')),
+                        child: Text('Wygeneruj')),
                   ]),
                   if (err != null) ...[
-                    const SizedBox(height: 12),
-                    Text(err!, style: const TextStyle(color: SC.danger, fontSize: 13)),
+                    SizedBox(height: 12),
+                    Text(err!, style: TextStyle(color: SC.danger, fontSize: 13)),
                   ],
                 ],
               ),
@@ -3164,11 +3181,11 @@ Future<bool?> _tenantDialog(BuildContext context) {
             OutlinedButton(
                 style: _outlineBtn(),
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Anuluj')),
+                child: Text('Anuluj')),
             ElevatedButton(
                 style: _primaryBtn(),
                 onPressed: busy ? null : save,
-                child: const Text('Utwórz firmę')),
+                child: Text('Utwórz firmę')),
           ],
         );
       }),
