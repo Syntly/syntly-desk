@@ -2926,7 +2926,7 @@ class _ManagePageState extends State<_ManagePage> {
 }
 
 String _randomPassword() {
-  chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   final r = Random.secure();
   return List.generate(14, (_) => chars[r.nextInt(chars.length)]).join();
 }
