@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/hbbs/hbbs.dart';
-import 'package:flutter_hbb/common/widgets/login.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -19,6 +18,7 @@ import 'package:flutter_hbb/models/user_model.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -230,7 +230,7 @@ class SGroup {
 class SUser {
   final int id, status, tenantId;
   final String username, nickname, email;
-  final bool isAdmin;
+  final bool isAdmin, mfa;
   final List<int> groupIds;
   SUser.fromJson(Map<String, dynamic> j)
       : id = (j['id'] ?? 0) as int,
@@ -238,6 +238,7 @@ class SUser {
         nickname = (j['nickname'] ?? '').toString(),
         email = (j['email'] ?? '').toString(),
         isAdmin = (j['is_admin'] ?? false) as bool,
+        mfa = (j['mfa'] ?? false) as bool,
         status = (j['status'] ?? 1) as int,
         tenantId = (j['tenant_id'] ?? 0) as int,
         groupIds = ((j['group_ids'] ?? []) as List).map((e) => e as int).toList();
@@ -731,9 +732,16 @@ class _SyntlyLoginPageState extends State<SyntlyLoginPage> {
   final _pass = TextEditingController();
   final _passFocus = FocusNode();
   final _userFocus = FocusNode();
+  final _code = TextEditingController();
+  final _codeFocus = FocusNode();
   String? _error;
   bool _busy = false;
   bool _showPass = false;
+  // MFA: 'password' → 'code' (kod z aplikacji) albo 'setup' (pierwsze logowanie: kod QR)
+  String _step = 'password';
+  String _challenge = '';
+  String _otpauth = '';
+  String _key = '';
 
   @override
   void initState() {
@@ -743,40 +751,61 @@ class _SyntlyLoginPageState extends State<SyntlyLoginPage> {
     });
   }
 
-  Future<void> _login() async {
+  Future<Map<String, dynamic>> _post(Map<String, dynamic> body) async {
+    final base = await bind.mainGetApiServer();
+    final r = await http.post(Uri.parse('$base/api/login'),
+        headers: {'Content-Type': 'application/json'}, body: jsonEncode(body));
+    final j = Map<String, dynamic>.from(jsonDecode(decode_http_response(r)));
+    if (r.statusCode != 200 || j['error'] != null) {
+      throw RequestException(r.statusCode, (j['error'] ?? '').toString());
+    }
+    return j;
+  }
+
+  Future<Map<String, dynamic>> _device() async => {
+        'id': await bind.mainGetMyId(),
+        'uuid': await bind.mainGetUuid(),
+        'autoLogin': true,
+        'deviceInfo': {'os': '', 'type': 'client', 'name': ''},
+      };
+
+  Future<void> _handle(Map<String, dynamic> j) async {
+    final type = (j['type'] ?? '').toString();
+    if (type == HttpType.kAuthResTypeToken && j['access_token'] != null) {
+      await bind.mainSetLocalOption(key: 'access_token', value: j['access_token'].toString());
+      await bind.mainSetLocalOption(key: 'user_info', value: jsonEncode(j['user'] ?? {}));
+      gFFI.userModel.refreshCurrentUser();
+      return;
+    }
+    if (type == 'syntly_mfa_setup') {
+      setState(() {
+        _step = 'setup';
+        _challenge = (j['secret'] ?? '').toString();
+        _otpauth = (j['otpauth'] ?? '').toString();
+        _key = (j['key'] ?? '').toString();
+        _code.clear();
+      });
+    } else if (type == HttpType.kAuthResTypeEmailCheck) {
+      setState(() {
+        _step = 'code';
+        _challenge = (j['secret'] ?? '').toString();
+        _code.clear();
+      });
+    } else {
+      setState(() => _error = 'Nieoczekiwana odpowiedź serwera');
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _codeFocus.requestFocus());
+  }
+
+  Future<void> _run(Future<void> Function() f) async {
     if (_busy) return;
-    if (_user.text.trim().isEmpty) {
-      setState(() => _error = 'Podaj login');
-      return;
-    }
-    if (_pass.text.isEmpty) {
-      setState(() => _error = 'Podaj hasło');
-      return;
-    }
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final resp = await gFFI.userModel.login(LoginRequest(
-          username: _user.text.trim(),
-          password: _pass.text,
-          id: await bind.mainGetMyId(),
-          uuid: await bind.mainGetUuid(),
-          autoLogin: true,
-          type: HttpType.kAuthReqTypeAccount));
-      if (resp.type == HttpType.kAuthResTypeToken && resp.access_token != null) {
-        await bind.mainSetLocalOption(key: 'access_token', value: resp.access_token!);
-        await bind.mainSetLocalOption(
-            key: 'user_info', value: jsonEncode(resp.user ?? {}));
-        gFFI.userModel.refreshCurrentUser();
-      } else if (resp.type == HttpType.kAuthResTypeEmailCheck) {
-        final isEmail = resp.tfa_type == null ||
-            resp.tfa_type == HttpType.kAuthResTypeEmailCheck;
-        await verificationCodeDialog(resp.user, resp.secret, isEmail);
-      } else {
-        setState(() => _error = 'Nieoczekiwana odpowiedź serwera');
-      }
+      await f();
     } on RequestException catch (e) {
       final msg = e.cause.toString();
       setState(() => _error = msg.isEmpty ? 'Nie udało się zalogować' : _plError(msg));
@@ -785,6 +814,63 @@ class _SyntlyLoginPageState extends State<SyntlyLoginPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _login() async {
+    if (_user.text.trim().isEmpty) {
+      setState(() => _error = 'Podaj login');
+      return;
+    }
+    if (_pass.text.isEmpty) {
+      setState(() => _error = 'Podaj hasło');
+      return;
+    }
+    await _run(() async {
+      final j = await _post({
+        'username': _user.text.trim(),
+        'password': _pass.text,
+        'type': HttpType.kAuthReqTypeAccount,
+        ...await _device(),
+      });
+      await _handle(j);
+    });
+  }
+
+  Future<void> _verify() async {
+    final code = _code.text.replaceAll(' ', '');
+    if (code.length != 6) {
+      setState(() => _error = 'Wpisz 6 cyfr z aplikacji');
+      return;
+    }
+    await _run(() async {
+      try {
+        final j = await _post({
+          'username': _user.text.trim(),
+          'secret': _challenge,
+          'tfaCode': code,
+          'type': HttpType.kAuthReqTypeEmailCode,
+          ...await _device(),
+        });
+        await _handle(j);
+      } on RequestException catch (e) {
+        if (e.cause.toString().contains('wygasła') || e.cause.toString().contains('Za dużo')) {
+          _backToPassword();
+        }
+        rethrow;
+      }
+    });
+  }
+
+  void _backToPassword() {
+    setState(() {
+      _step = 'password';
+      _challenge = '';
+      _otpauth = '';
+      _key = '';
+      _code.clear();
+      _pass.clear();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _passFocus.requestFocus());
   }
 
   String _plError(String msg) {
@@ -799,6 +885,155 @@ class _SyntlyLoginPageState extends State<SyntlyLoginPage> {
     return msg;
   }
 
+  Widget _errorBox() => Container(
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+            color: SC.errBg,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: SC.errBorder)),
+        child: Text(_error!, style: TextStyle(color: SC.danger, fontSize: 13)),
+      );
+
+  Widget _codeField() => TextField(
+        controller: _code,
+        focusNode: _codeFocus,
+        autofillHints: [AutofillHints.oneTimeCode],
+        keyboardType: TextInputType.number,
+        textAlign: TextAlign.center,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(6)
+        ],
+        style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: 8),
+        decoration: InputDecoration(hintText: '000000'),
+        onChanged: (v) {
+          if (v.length == 6) _verify();
+        },
+        onSubmitted: (_) => _verify(),
+      );
+
+  Widget _submit(String label, VoidCallback onTap) => ElevatedButton(
+        style: _primaryBtn(height: 46),
+        onPressed: _busy ? null : onTap,
+        child: _busy
+            ? SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+            : Text(label, style: TextStyle(fontSize: 15)),
+      );
+
+  Widget _iconBadge(IconData icon) => Center(
+        child: Container(
+          width: 56,
+          height: 56,
+          decoration:
+              BoxDecoration(color: SC.selBg, borderRadius: BorderRadius.circular(16)),
+          child: Icon(icon, size: 28, color: SC.primary),
+        ),
+      );
+
+  Widget _codeStep() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _iconBadge(Icons.phonelink_lock),
+          SizedBox(height: 16),
+          Text('Kod weryfikacyjny',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+          SizedBox(height: 8),
+          Text('Wpisz 6-cyfrowy kod z aplikacji Google Authenticator na telefonie (konto „Syntly Desk”).',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, color: SC.greyText, height: 1.5)),
+          SizedBox(height: 22),
+          _codeField(),
+          if (_error != null) ...[SizedBox(height: 12), _errorBox()],
+          SizedBox(height: 18),
+          _submit('Potwierdź', _verify),
+          SizedBox(height: 10),
+          TextButton(onPressed: _busy ? null : _backToPassword, child: Text('Wróć do logowania')),
+          SizedBox(height: 18),
+          Text('Zgubiłeś telefon? Administrator Twojej firmy może zresetować weryfikację w Zarządzanie → Konta.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: SC.greyText, height: 1.5)),
+        ],
+      );
+
+  String _groupedKey() {
+    final b = StringBuffer();
+    for (var i = 0; i < _key.length; i++) {
+      if (i > 0 && i % 4 == 0) b.write(' ');
+      b.write(_key[i]);
+    }
+    return b.toString();
+  }
+
+  Widget _setupStep() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Włącz weryfikację dwuetapową',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
+          SizedBox(height: 8),
+          Text('To jednorazowa konfiguracja. Od teraz przy każdym logowaniu podasz też kod z telefonu.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: SC.greyText, height: 1.5)),
+          SizedBox(height: 16),
+          Text('1. Zainstaluj na telefonie Google Authenticator (lub Microsoft Authenticator).',
+              style: TextStyle(fontSize: 13, color: SC.text2, height: 1.5)),
+          SizedBox(height: 4),
+          Text('2. W aplikacji wybierz „+” → „Zeskanuj kod QR”.',
+              style: TextStyle(fontSize: 13, color: SC.text2, height: 1.5)),
+          SizedBox(height: 12),
+          Center(
+            child: Container(
+              padding: EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: SC.border)),
+              child: QrImageView(
+                data: _otpauth,
+                version: QrVersions.auto,
+                size: 180,
+                backgroundColor: Colors.white,
+                gapless: false,
+              ),
+            ),
+          ),
+          SizedBox(height: 10),
+          Text('Nie możesz zeskanować? Wpisz klucz ręcznie:',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: SC.muted)),
+          SizedBox(height: 4),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Flexible(
+              child: SelectableText(_groupedKey(),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 1, color: SC.text)),
+            ),
+            IconButton(
+              tooltip: 'Kopiuj klucz',
+              icon: Icon(Icons.copy, size: 16, color: SC.muted),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: _key));
+                showToast('Skopiowano klucz');
+              },
+            ),
+          ]),
+          SizedBox(height: 8),
+          Text('3. Wpisz 6-cyfrowy kod, który pokazała aplikacja:',
+              style: TextStyle(fontSize: 13, color: SC.text2, height: 1.5)),
+          SizedBox(height: 8),
+          _codeField(),
+          if (_error != null) ...[SizedBox(height: 12), _errorBox()],
+          SizedBox(height: 16),
+          _submit('Włącz i zaloguj', _verify),
+          SizedBox(height: 6),
+          TextButton(onPressed: _busy ? null : _backToPassword, child: Text('Wróć do logowania')),
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -809,7 +1044,19 @@ class _SyntlyLoginPageState extends State<SyntlyLoginPage> {
           constraints: BoxConstraints(maxWidth: 380),
           child: Padding(
             padding: EdgeInsets.fromLTRB(32, 28, 32, 20),
-            child: AutofillGroup(
+            child: _step == 'code'
+                ? _codeStep()
+                : _step == 'setup'
+                    ? _setupStep()
+                    : _passwordStep(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _passwordStep() {
+    return AutofillGroup(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -895,10 +1142,6 @@ class _SyntlyLoginPageState extends State<SyntlyLoginPage> {
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -2773,6 +3016,7 @@ class _ManagePageState extends State<_ManagePage> {
       Expanded(flex: 9, child: Text('ROLA', style: _hs)),
       Expanded(flex: 16, child: Text('DOSTĘP DO GRUP', style: _hs)),
       Expanded(flex: 7, child: Text('STATUS', style: _hs)),
+      Expanded(flex: 8, child: Text('MFA', style: _hs)),
       SizedBox(width: 90),
     ], [
       for (final u in _users)
@@ -2833,6 +3077,19 @@ class _ManagePageState extends State<_ManagePage> {
                           color: u.enabled ? SC.greenText : SC.danger)),
                 ),
               ),
+            ),
+            Expanded(
+              flex: 8,
+              child: Row(children: [
+                Icon(u.mfa ? Icons.verified_user_outlined : Icons.schedule,
+                    size: 16, color: u.mfa ? SC.greenText : SC.muted),
+                SizedBox(width: 6),
+                Flexible(
+                  child: Text(u.mfa ? 'Włączone' : 'Przy 1. logowaniu',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: u.mfa ? SC.text2 : SC.muted)),
+                ),
+              ]),
             ),
             SizedBox(
               width: 90,
@@ -2943,6 +3200,7 @@ Future<bool?> _userDialog(BuildContext context, SUser? u) {
   final pass = TextEditingController();
   var isAdmin = u?.isAdmin ?? false;
   var enabled = u?.enabled ?? true;
+  var resetMfa = false;
   final groupIds = <int>{...?u?.groupIds};
   String? err;
   var busy = false;
@@ -2976,6 +3234,7 @@ Future<bool?> _userDialog(BuildContext context, SUser? u) {
             } else {
               body['status'] = enabled ? 1 : 2;
               if (pass.text.isNotEmpty) body['password'] = pass.text;
+              if (resetMfa) body['reset_mfa'] = true;
               await SyntlyApi.updateUser(u.id, body);
             }
             if (ctx.mounted) Navigator.pop(ctx, true);
@@ -3073,6 +3332,25 @@ Future<bool?> _userDialog(BuildContext context, SUser? u) {
                           ]),
                         ),
                       ),
+                  ],
+                  if (u != null) ...[
+                    _label('Weryfikacja dwuetapowa (Google Authenticator)'),
+                    Row(children: [
+                      Expanded(
+                        child: Text(
+                            resetMfa
+                                ? 'Zostanie zresetowana: przy następnym logowaniu ta osoba zeskanuje nowy kod QR.'
+                                : u.mfa
+                                    ? 'Włączona.'
+                                    : 'Jeszcze nieskonfigurowana – kod QR pojawi się przy pierwszym logowaniu.',
+                            style: TextStyle(fontSize: 13, color: resetMfa ? SC.danger : SC.text2)),
+                      ),
+                      if (u.mfa && !resetMfa)
+                        OutlinedButton(
+                            style: _outlineBtn(height: 36),
+                            onPressed: () => setState(() => resetMfa = true),
+                            child: Text('Resetuj (zgubiony telefon)')),
+                    ]),
                   ],
                   if (u != null && !isSelf) ...[
                     _label('Konto'),
