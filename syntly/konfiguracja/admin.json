@@ -9,6 +9,8 @@
     "hide-network-settings": "Y",
     "hide-server-settings": "Y",
     "hide-proxy-settings": "Y",
-    "hide-websocket-settings": "Y"
+    "hide-websocket-settings": "Y",
+    "allow-insecure-tls-fallback": "N",
+    "enable-lan-discovery": "N"
   }
 }

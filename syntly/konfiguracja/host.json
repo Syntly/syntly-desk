@@ -11,6 +11,11 @@
     "hide-network-settings": "Y",
     "hide-server-settings": "Y",
     "hide-proxy-settings": "Y",
-    "hide-websocket-settings": "Y"
+    "hide-websocket-settings": "Y",
+    "direct-server": "N",
+    "enable-lan-discovery": "N",
+    "allow-remote-config-modification": "N",
+    "allow-hide-cm": "N",
+    "allow-insecure-tls-fallback": "N"
   }
 }
