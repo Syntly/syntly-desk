@@ -262,15 +262,26 @@ class SHistory {
 }
 
 class STenant {
-  final int id, status, users, devices;
-  final String name, remark;
+  final int id, status, users, devices, supportUntil;
+  final String name, remark, enrollCode;
+  final List<Map<String, dynamic>> admins;
   STenant.fromJson(Map<String, dynamic> j)
       : id = (j['id'] ?? 0) as int,
         name = (j['name'] ?? '').toString(),
         remark = (j['remark'] ?? '').toString(),
         status = (j['status'] ?? 1) as int,
         users = (j['users'] ?? 0) as int,
-        devices = (j['devices'] ?? 0) as int;
+        devices = (j['devices'] ?? 0) as int,
+        supportUntil = (j['support_until'] ?? 0) as int,
+        enrollCode = (j['enroll_code'] ?? '').toString(),
+        admins = ((j['admins'] ?? []) as List).map((e) => Map<String, dynamic>.from(e)).toList();
+  bool get supportActive => supportUntil > DateTime.now().millisecondsSinceEpoch ~/ 1000;
+}
+
+String _untilLabel(int until) {
+  final d = DateTime.fromMillisecondsSinceEpoch(until * 1000);
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${two(d.day)}.${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
 }
 
 class SyntlyAuthError implements Exception {}
@@ -394,6 +405,21 @@ class SyntlyApi {
 
   static Future<void> changePassword(String oldPass, String newPass) => _req('POST', '/me/password',
       body: {'old_password': oldPass, 'new_password': newPass});
+
+  static Future<Map<String, dynamic>> company() async =>
+      Map<String, dynamic>.from(await _req('GET', '/company'));
+
+  static Future<Map<String, dynamic>> regenerateCode() async =>
+      Map<String, dynamic>.from(await _req('POST', '/company/code', body: {}));
+
+  static Future<Map<String, dynamic>> setSupport(int hours) async =>
+      Map<String, dynamic>.from(await _req('POST', '/company/support', body: {'hours': hours}));
+
+  static Future<void> adminSupport(int tenantId, int userId, Map<String, dynamic> body) =>
+      _req('PUT', '/tenants/$tenantId/admins/$userId', body: body);
+
+  static Future<void> assignTenant(int rowId, int tenantId) =>
+      _req('PUT', '/devices/$rowId/tenant', body: {'tenant_id': tenantId});
 
   static Future<List<STenant>> tenants() async {
     final d = await _req('GET', '/tenants');
@@ -2407,9 +2433,11 @@ class _EmptyState extends StatelessWidget {
     String text;
     if (q.isNotEmpty) {
       text = 'Nic nie pasuje do „$q”. Wpisz pełne ID i naciśnij Enter, aby połączyć się z urządzeniem spoza listy.';
+    } else if (_c.devices.isEmpty && (_c.me.value?.isSuper ?? false)) {
+      text = 'Widzisz tylko urządzenia bez firmy i urządzenia firm, które udzieliły Syntly dostępu serwisowego. Teraz nie ma żadnych.';
     } else if (_c.devices.isEmpty) {
       text = _c.isManager
-          ? 'Urządzenie klienta pojawi się tu po pierwszym połączeniu technika z Twojej firmy (ID i hasło z programu Syntly Desk u klienta). Użyj „Pomoc zdalna”.'
+          ? 'Komputer klienta pojawi się tu, gdy w Syntly Desk u klienta zostanie wpisany kod Twojej firmy (Zarządzanie → Firma i dostęp) albo po pierwszym połączeniu z nim przez „Pomoc zdalna”.'
           : 'Nie masz jeszcze dostępu do żadnych urządzeń. Poproś administratora firmy o dostęp do grupy.';
     } else if (_c.sel.value == 'recent') {
       text = 'Brak ostatnich połączeń.';
@@ -2773,6 +2801,8 @@ Future<void> _deviceMenu(BuildContext context, SDevice d, Offset pos) async {
       PopupMenuItem(value: 'files', child: Text('Przesyłanie plików')),
       PopupMenuItem(value: 'details', child: Text('Szczegóły urządzenia')),
       PopupMenuItem(value: 'copy', child: Text('Kopiuj ID')),
+      if (_c.me.value?.isSuper ?? false)
+        PopupMenuItem(value: 'tenant', child: Text('Przypisz do firmy…')),
       if (manager) ...[
         PopupMenuDivider(),
         PopupMenuItem(value: 'rename', child: Text('Zmień nazwę')),
@@ -2794,6 +2824,9 @@ Future<void> _deviceMenu(BuildContext context, SDevice d, Offset pos) async {
       break;
     case 'details':
       await _deviceDetailsDialog(context, d);
+      break;
+    case 'tenant':
+      await _assignTenantDialog(context, d);
       break;
     case 'copy':
       await Clipboard.setData(ClipboardData(text: d.id));
@@ -3436,10 +3469,10 @@ class _ManagePageState extends State<_ManagePage> {
       _PageHeader(
         title: 'Zarządzanie',
         subtitle: me.isSuper ? 'Syntly · wszystkie firmy' : me.tenantName,
-        trailing: ElevatedButton.icon(
+        trailing: _tab == 'company' ? null : ElevatedButton.icon(
           style: _primaryBtn(),
           icon: Icon(Icons.add, size: 18),
-          label: Text(_tab == 'tenants' ? 'Dodaj firmę' : 'Dodaj technika'),
+          label: Text(_tab == 'tenants' ? 'Dodaj firmę' : (me.isSuper ? 'Dodaj konto Syntly' : 'Dodaj technika')),
           onPressed: () async {
             final ok = _tab == 'tenants'
                 ? await _tenantDialog(context)
@@ -3448,15 +3481,19 @@ class _ManagePageState extends State<_ManagePage> {
           },
         ),
       ),
-      if (me.isSuper)
-        Padding(
-          padding: EdgeInsets.fromLTRB(28, 16, 28, 0),
-          child: Row(children: [tabBtn('users', 'Konta'), tabBtn('tenants', 'Firmy')]),
-        ),
+      Padding(
+        padding: EdgeInsets.fromLTRB(28, 16, 28, 0),
+        child: Row(children: [
+          tabBtn('users', me.isSuper ? 'Konta Syntly' : 'Konta'),
+          if (me.isSuper) tabBtn('tenants', 'Firmy') else tabBtn('company', 'Firma i dostęp'),
+        ]),
+      ),
       Expanded(
         child: Padding(
           padding: EdgeInsets.fromLTRB(28, 16, 28, 16),
-          child: _busy
+          child: _tab == 'company'
+              ? _CompanyTab()
+              : _busy
               ? Center(child: CircularProgressIndicator(color: SC.primary))
               : _err != null
                   ? Center(child: Text(_err!, style: TextStyle(color: SC.danger)))
@@ -3605,58 +3642,398 @@ class _ManagePageState extends State<_ManagePage> {
   }
 
   Widget _tenantsTable() {
-    return _tableBox([
-      Expanded(flex: 16, child: Text('FIRMA', style: _hs)),
-      Expanded(flex: 7, child: Text('KONTA', style: _hs)),
-      Expanded(flex: 7, child: Text('URZĄDZENIA', style: _hs)),
-      Expanded(flex: 8, child: Text('STATUS', style: _hs)),
-      SizedBox(width: 130),
-    ], [
-      for (final t in _tenants)
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          decoration:
-              BoxDecoration(border: Border(top: BorderSide(color: SC.rowLine))),
-          child: Row(children: [
-            Expanded(
-                flex: 16,
-                child: Text(t.name, style: TextStyle(fontWeight: FontWeight.w600))),
-            Expanded(flex: 7, child: Text('${t.users}', style: TextStyle(color: SC.text2))),
-            Expanded(flex: 7, child: Text('${t.devices}', style: TextStyle(color: SC.text2))),
-            Expanded(
-                flex: 8,
-                child: Text(t.status == 1 ? 'Aktywna' : 'Zablokowana',
-                    style: TextStyle(color: t.status == 1 ? SC.greenText : SC.danger))),
-            SizedBox(
-              width: 130,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: OutlinedButton(
-                  style: _outlineBtn(height: 34),
-                  onPressed: () async {
-                    final block = t.status == 1;
-                    final ok = await _confirm(
-                        context,
-                        block ? 'Zablokować firmę ${t.name}?' : 'Odblokować firmę ${t.name}?',
-                        block
-                            ? 'Wszyscy technicy tej firmy zostaną wylogowani i nie zalogują się, dopóki jej nie odblokujesz.'
-                            : 'Technicy tej firmy znów będą mogli się logować.',
-                        action: block ? 'Zablokuj' : 'Odblokuj',
-                        danger: block);
-                    if (ok != true) return;
-                    try {
-                      await SyntlyApi.updateTenant(t.id, {'status': block ? 2 : 1});
-                      _load();
-                    } on SyntlyError catch (e) {
-                      _toast(e.message, error: true);
-                    }
-                  },
-                  child: Text(t.status == 1 ? 'Zablokuj' : 'Odblokuj'),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        margin: EdgeInsets.only(bottom: 12),
+        padding: EdgeInsets.all(14),
+        decoration: BoxDecoration(color: SC.selBg, borderRadius: BorderRadius.circular(12)),
+        child: Row(children: [
+          Icon(Icons.privacy_tip_outlined, color: SC.primary),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+                'Nie widzimy urządzeń, kont ani historii firm. Dane firmy są widoczne tylko wtedy, gdy jej administrator '
+                'udzieli dostępu serwisowego (Zarządzanie → Firma i dostęp). Każde nasze wejście zapisuje się w jej logu.',
+                style: TextStyle(fontSize: 13, color: SC.selText, height: 1.4)),
+          ),
+        ]),
+      ),
+      Expanded(
+        child: _tableBox([
+          Expanded(flex: 14, child: Text('FIRMA', style: _hs)),
+          Expanded(flex: 7, child: Text('KOD', style: _hs)),
+          Expanded(flex: 6, child: Text('KONTA', style: _hs)),
+          Expanded(flex: 7, child: Text('URZĄDZENIA', style: _hs)),
+          Expanded(flex: 10, child: Text('DOSTĘP SERWISOWY', style: _hs)),
+          Expanded(flex: 7, child: Text('STATUS', style: _hs)),
+          SizedBox(width: 210),
+        ], [
+          for (final t in _tenants)
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: SC.rowLine))),
+              child: Row(children: [
+                Expanded(flex: 14, child: Text(t.name, style: TextStyle(fontWeight: FontWeight.w600))),
+                Expanded(
+                    flex: 7,
+                    child: SelectableText(t.enrollCode,
+                        style: TextStyle(color: SC.text2, fontWeight: FontWeight.w600, letterSpacing: 1))),
+                Expanded(flex: 6, child: Text('${t.users}', style: TextStyle(color: SC.text2))),
+                Expanded(flex: 7, child: Text('${t.devices}', style: TextStyle(color: SC.text2))),
+                Expanded(
+                    flex: 10,
+                    child: Text(t.supportActive ? 'Do ${_untilLabel(t.supportUntil)}' : 'Brak',
+                        style: TextStyle(color: t.supportActive ? SC.greenText : SC.muted))),
+                Expanded(
+                    flex: 7,
+                    child: Text(t.status == 1 ? 'Aktywna' : 'Zablokowana',
+                        style: TextStyle(color: t.status == 1 ? SC.greenText : SC.danger))),
+                SizedBox(
+                  width: 210,
+                  child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    OutlinedButton(
+                      style: _outlineBtn(height: 34),
+                      onPressed: () async {
+                        await _tenantAdminsDialog(context, t);
+                        _load();
+                      },
+                      child: Text('Administratorzy'),
+                    ),
+                    SizedBox(width: 6),
+                    OutlinedButton(
+                      style: _outlineBtn(height: 34),
+                      onPressed: () async {
+                        final block = t.status == 1;
+                        final ok = await _confirm(
+                            context,
+                            block ? 'Zablokować firmę ${t.name}?' : 'Odblokować firmę ${t.name}?',
+                            block
+                                ? 'Wszyscy technicy tej firmy zostaną wylogowani i nie zalogują się, dopóki jej nie odblokujesz.'
+                                : 'Technicy tej firmy znów będą mogli się logować.',
+                            action: block ? 'Zablokuj' : 'Odblokuj',
+                            danger: block);
+                        if (ok != true) return;
+                        try {
+                          await SyntlyApi.updateTenant(t.id, {'status': block ? 2 : 1});
+                          _load();
+                        } on SyntlyError catch (e) {
+                          _toast(e.message, error: true);
+                        }
+                      },
+                      child: Text(t.status == 1 ? 'Zablokuj' : 'Odblokuj'),
+                    ),
+                  ]),
                 ),
-              ),
+              ]),
             ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+Future<void> _tenantAdminsDialog(BuildContext context, STenant t) async {
+  await showDialog(
+    context: context,
+    builder: (ctx) => Theme(
+      data: _syntlyTheme(context),
+      child: StatefulBuilder(builder: (ctx, setState) {
+        Future<void> act(Map<String, dynamic> a, Map<String, dynamic> body, String title, String text) async {
+          final ok = await _confirm(ctx, title, text, action: 'Tak');
+          if (ok != true) return;
+          try {
+            await SyntlyApi.adminSupport(t.id, a['id'] as int, body);
+            if (body['password'] != null) {
+              await Clipboard.setData(ClipboardData(text: body['password'] as String));
+              _toast('Nowe hasło skopiowane do schowka – przekaż je bezpiecznie');
+            } else {
+              _toast('Zrobione');
+            }
+          } on SyntlyError catch (e) {
+            _toast(e.message, error: true);
+          }
+        }
+
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text('Administratorzy: ${t.name}', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+          content: SizedBox(
+            width: 560,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(
+                  'Pomoc, gdy administrator firmy stracił dostęp. Firma zobaczy każdą taką zmianę w logu dostępu Syntly.',
+                  style: TextStyle(fontSize: 13, color: SC.greyText)),
+              SizedBox(height: 12),
+              if (t.admins.isEmpty) Text('Brak administratorów', style: TextStyle(color: SC.muted)),
+              for (final a in t.admins)
+                Container(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(border: Border(top: BorderSide(color: SC.rowLine))),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(((a['nickname'] ?? '') as String).isNotEmpty ? a['nickname'] : a['username'].toString(),
+                            style: TextStyle(fontWeight: FontWeight.w600)),
+                        Text('${a['username']} · MFA ${a['mfa'] == true ? 'włączone' : 'nieskonfigurowane'}'
+                            '${a['status'] == 1 ? '' : ' · zablokowany'}',
+                            style: TextStyle(fontSize: 12, color: SC.muted)),
+                      ]),
+                    ),
+                    TextButton(
+                        onPressed: () => act(a, {'password': _randomPassword()}, 'Ustawić nowe hasło?',
+                            'Wygeneruję nowe hasło i skopiuję je do schowka. Stare przestanie działać.'),
+                        child: Text('Nowe hasło')),
+                    TextButton(
+                        onPressed: () => act(a, {'reset_mfa': true}, 'Zresetować MFA?',
+                            'Przy następnym logowaniu administrator zeskanuje nowy kod QR.'),
+                        child: Text('Reset MFA')),
+                    if (a['status'] != 1)
+                      TextButton(
+                          onPressed: () => act(a, {'status': 1}, 'Odblokować konto?', 'Konto znów będzie mogło się logować.'),
+                          child: Text('Odblokuj')),
+                  ]),
+                ),
+            ]),
+          ),
+          actions: [
+            OutlinedButton(style: _outlineBtn(), onPressed: () => Navigator.pop(ctx), child: Text('Zamknij')),
+          ],
+        );
+      }),
+    ),
+  );
+}
+
+Future<void> _assignTenantDialog(BuildContext context, SDevice d) async {
+  List<STenant> tenants;
+  try {
+    tenants = await SyntlyApi.tenants();
+  } on SyntlyError catch (e) {
+    _toast(e.message, error: true);
+    return;
+  }
+  if (!context.mounted) return;
+  final active = tenants.where((t) => t.status == 1).toList();
+  final picked = await showDialog<STenant>(
+    context: context,
+    builder: (ctx) => Theme(
+      data: _syntlyTheme(context),
+      child: SimpleDialog(
+        title: Text('Przypisz ${d.name} do firmy'),
+        children: [
+          if (active.isEmpty)
+            Padding(padding: EdgeInsets.all(16), child: Text('Brak aktywnych firm', style: TextStyle(color: SC.muted))),
+          for (final t in active)
+            SimpleDialogOption(onPressed: () => Navigator.pop(ctx, t), child: Text(t.name)),
+        ],
+      ),
+    ),
+  );
+  if (picked == null) return;
+  try {
+    await SyntlyApi.assignTenant(d.rowId, picked.id);
+    await _c.refreshDevices();
+    _toast('Przypisano do firmy ${picked.name}');
+  } on SyntlyError catch (e) {
+    _toast(e.message, error: true);
+  }
+}
+
+class _CompanyTab extends StatefulWidget {
+  const _CompanyTab();
+
+  @override
+  State<_CompanyTab> createState() => _CompanyTabState();
+}
+
+class _CompanyTabState extends State<_CompanyTab> {
+  Map<String, dynamic>? _co;
+  String? _err;
+  int _logKey = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final c = await SyntlyApi.company();
+      setState(() {
+        _co = c;
+        _err = null;
+      });
+    } on SyntlyError catch (e) {
+      setState(() => _err = e.message);
+    } on SyntlyAuthError {
+      await gFFI.userModel.reset(resetOther: true);
+    }
+  }
+
+  Future<void> _support(int hours) async {
+    try {
+      final c = await SyntlyApi.setSupport(hours);
+      setState(() {
+        _co = c;
+        _logKey++;
+      });
+      _toast(hours == 0 ? 'Dostęp Syntly cofnięty' : 'Syntly ma dostęp przez $hours h');
+    } on SyntlyError catch (e) {
+      _toast(e.message, error: true);
+    }
+  }
+
+  Widget _card(String title, IconData icon, List<Widget> children) => Container(
+        margin: EdgeInsets.only(bottom: 14),
+        padding: EdgeInsets.all(20),
+        decoration: BoxDecoration(
+            color: SC.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: SC.border)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(icon, color: SC.primary, size: 20),
+            SizedBox(width: 8),
+            Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ]),
+          SizedBox(height: 12),
+          ...children,
+        ]),
+      );
+
+  Widget _cmd(String label, String cmd) => Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: TextStyle(fontSize: 12, color: SC.muted)),
+          SizedBox(height: 4),
+          Container(
+            padding: EdgeInsets.fromLTRB(12, 4, 4, 4),
+            decoration: BoxDecoration(color: SC.bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: SC.border)),
+            child: Row(children: [
+              Expanded(child: SelectableText(cmd, style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: SC.text))),
+              IconButton(
+                tooltip: 'Kopiuj',
+                icon: Icon(Icons.copy, size: 16, color: SC.muted),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: cmd));
+                  _toast('Skopiowano polecenie');
+                },
+              ),
+            ]),
+          ),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    if (_err != null) return Center(child: Text(_err!, style: TextStyle(color: SC.danger)));
+    if (_co == null) return Center(child: CircularProgressIndicator(color: SC.primary));
+    final code = (_co!['enroll_code'] ?? '').toString();
+    final token = code.replaceAll('-', '');
+    final until = (_co!['support_until'] ?? 0) as int;
+    final active = until > DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return ListView(children: [
+      _card('Kod firmy – dodawanie komputerów klientów', Icons.vpn_key_outlined, [
+        Row(children: [
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            decoration: BoxDecoration(color: SC.selBg, borderRadius: BorderRadius.circular(10)),
+            child: SelectableText(code,
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: 4, color: SC.selText)),
+          ),
+          SizedBox(width: 10),
+          IconButton(
+            tooltip: 'Kopiuj kod',
+            icon: Icon(Icons.copy, color: SC.muted),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: code));
+              _toast('Skopiowano kod firmy');
+            },
+          ),
+          Spacer(),
+          OutlinedButton(
+            style: _outlineBtn(),
+            onPressed: () async {
+              final ok = await _confirm(context, 'Wygenerować nowy kod?',
+                  'Stary kod przestanie działać. Komputery już przypisane zostają w Twojej firmie.',
+                  action: 'Nowy kod');
+              if (ok != true) return;
+              try {
+                final c = await SyntlyApi.regenerateCode();
+                setState(() => _co = c);
+              } on SyntlyError catch (e) {
+                _toast(e.message, error: true);
+              }
+            },
+            child: Text('Nowy kod'),
+          ),
+        ]),
+        SizedBox(height: 14),
+        Text(
+            '1. Zainstaluj Syntly Desk na komputerze klienta.\n'
+            '2. W oknie programu przy „Serwis IT” kliknij „Wpisz kod” i podaj ten kod.\n'
+            '3. Komputer pojawi się u Ciebie w „Nieprzypisane”. Połączyć się z nim można tylko po ID i haśle klienta.',
+            style: TextStyle(fontSize: 13, color: SC.text2, height: 1.6)),
+        SizedBox(height: 8),
+        Text('Wdrożenie na wielu komputerach (po instalacji, jako administrator):',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        _cmd('Windows (CMD jako administrator)',
+            '"C:\\Program Files\\SyntlyDesk\\SyntlyDesk.exe" --assign --token $token --device_group_name "Nazwa grupy"'),
+        _cmd('macOS (Terminal)',
+            'sudo /Applications/SyntlyDesk.app/Contents/MacOS/SyntlyDesk --assign --token $token --device_group_name "Nazwa grupy"'),
+        SizedBox(height: 6),
+        Text('Kod chroń jak hasło: pozwala dodawać komputery do Twojej listy (nie daje dostępu do nich).',
+            style: TextStyle(fontSize: 12, color: SC.muted)),
+      ]),
+      _card('Dostęp serwisowy Syntly', Icons.support_agent, [
+        Text(
+            'Syntly nie widzi Twoich urządzeń, kont ani historii. Jeśli potrzebujesz naszej pomocy, udostępnij dostęp '
+            'na określony czas. Każde nasze wejście i każda zmiana zapisze się w logu poniżej. '
+            'Do komputerów klientów i tak nie połączymy się bez ich ID i hasła.',
+            style: TextStyle(fontSize: 13, color: SC.text2, height: 1.5)),
+        SizedBox(height: 12),
+        Row(children: [
+          Icon(active ? Icons.lock_open : Icons.lock_outline, size: 18, color: active ? SC.greenText : SC.muted),
+          SizedBox(width: 8),
+          Text(active ? 'Dostęp aktywny do ${_untilLabel(until)}' : 'Brak dostępu',
+              style: TextStyle(fontWeight: FontWeight.w600, color: active ? SC.greenText : SC.text2)),
+          Spacer(),
+          if (active)
+            ElevatedButton(
+                style: _primaryBtn().copyWith(backgroundColor: WidgetStatePropertyAll(SC.danger)),
+                onPressed: () => _support(0),
+                child: Text('Cofnij dostęp'))
+          else ...[
+            OutlinedButton(style: _outlineBtn(), onPressed: () => _support(1), child: Text('Na 1 h')),
+            SizedBox(width: 6),
+            OutlinedButton(style: _outlineBtn(), onPressed: () => _support(24), child: Text('Na 24 h')),
+            SizedBox(width: 6),
+            OutlinedButton(style: _outlineBtn(), onPressed: () => _support(72), child: Text('Na 3 dni')),
+          ],
+        ]),
+      ]),
+      Text('LOG DOSTĘPU SYNTLY', style: _ManagePageState._hs),
+      SizedBox(height: 8),
+      SizedBox(
+        height: 360,
+        child: _PagedTable(
+          key: ValueKey('support-log-$_logKey'),
+          path: '/company/support-log',
+          cols: [
+            _HCol('DATA', 10, (r) => _hText((r['created_at'] ?? '').toString())),
+            _HCol('KTO', 9, (r) => Row(children: [
+                  if (r['syntly'] == true)
+                    Container(
+                      margin: EdgeInsets.only(right: 6),
+                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: SC.selBg, borderRadius: BorderRadius.circular(6)),
+                      child: Text('Syntly', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: SC.selText)),
+                    ),
+                  Flexible(child: _hText((r['username'] ?? '').toString())),
+                ])),
+            _HCol('DZIAŁANIE', 22, (r) => _hText((r['action'] ?? '').toString())),
+          ],
         ),
+      ),
     ]);
   }
 }

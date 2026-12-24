@@ -54,6 +54,15 @@ echo "== Syntly Desk Admin: logowanie i panel urządzeń (Flutter) =="
 # gdy program działa w trybie „tylko wychodzące” (custom.txt Admina). Syntly Desk dla klienta się nie zmienia.
 mkdir -p flutter/lib/syntly
 cp syntly/flutter/syntly_admin.dart flutter/lib/syntly/syntly_admin.dart
+cp syntly/flutter/syntly_host.dart flutter/lib/syntly/syntly_host.dart
+HOME_PAGE=flutter/lib/desktop/pages/desktop_home_page.dart
+# Syntly Desk dla klienta: karta „Serwis IT” (kod firmy) pod ID i hasłem
+zamien "$HOME_PAGE" "import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';" \
+"import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
+import 'package:flutter_hbb/syntly/syntly_host.dart';"
+zamien "$HOME_PAGE" "      if (!isOutgoingOnly) buildPasswordBoard(context)," \
+"      if (!isOutgoingOnly) buildPasswordBoard(context),
+      if (isIncomingOnly) const SyntlyHostCard(),"
 TAB=flutter/lib/desktop/pages/desktop_tab_page.dart
 zamien "$TAB" "import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';" \
 "import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
