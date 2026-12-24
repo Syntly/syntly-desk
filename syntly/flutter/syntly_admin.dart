@@ -381,6 +381,20 @@ class SyntlyApi {
     return (list, (d['total'] ?? 0) as int);
   }
 
+  static Future<(List<Map<String, dynamic>>, int)> page(String path, int page,
+      {int size = 50}) async {
+    final sep = path.contains('?') ? '&' : '?';
+    final d = await _req('GET', '$path${sep}page=$page&page_size=$size');
+    final list = ((d['list'] ?? []) as List).map((e) => Map<String, dynamic>.from(e)).toList();
+    return (list, (d['total'] ?? 0) as int);
+  }
+
+  static Future<Map<String, dynamic>> deviceDetail(int rowId) async =>
+      Map<String, dynamic>.from(await _req('GET', '/devices/$rowId'));
+
+  static Future<void> changePassword(String oldPass, String newPass) => _req('POST', '/me/password',
+      body: {'old_password': oldPass, 'new_password': newPass});
+
   static Future<List<STenant>> tenants() async {
     final d = await _req('GET', '/tenants');
     return ((d['list'] ?? []) as List)
@@ -855,6 +869,9 @@ class _SyntlyLoginPageState extends State<SyntlyLoginPage> {
       } on RequestException catch (e) {
         if (e.cause.toString().contains('wygasła') || e.cause.toString().contains('Za dużo')) {
           _backToPassword();
+        } else {
+          _code.clear();
+          WidgetsBinding.instance.addPostFrameCallback((_) => _codeFocus.requestFocus());
         }
         rethrow;
       }
@@ -894,22 +911,12 @@ class _SyntlyLoginPageState extends State<SyntlyLoginPage> {
         child: Text(_error!, style: TextStyle(color: SC.danger, fontSize: 13)),
       );
 
-  Widget _codeField() => TextField(
+  Widget _codeField() => OtpBoxes(
         controller: _code,
         focusNode: _codeFocus,
-        autofillHints: [AutofillHints.oneTimeCode],
-        keyboardType: TextInputType.number,
-        textAlign: TextAlign.center,
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(6)
-        ],
-        style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: 8),
-        decoration: InputDecoration(hintText: '000000'),
-        onChanged: (v) {
-          if (v.length == 6) _verify();
-        },
-        onSubmitted: (_) => _verify(),
+        error: _error != null,
+        enabled: !_busy,
+        onCompleted: _verify,
       );
 
   Widget _submit(String label, VoidCallback onTap) => ElevatedButton(
@@ -1246,7 +1253,7 @@ class _Sidebar extends StatelessWidget {
                 () => _c.page.value = SPage.devices),
             _item(Icons.swap_horiz, 'Pomoc zdalna', p == SPage.connect,
                 () => _c.page.value = SPage.connect),
-            _item(Icons.schedule, 'Historia połączeń', p == SPage.history,
+            _item(Icons.schedule, 'Historia', p == SPage.history,
                 () => _c.page.value = SPage.history),
             if (me?.isManager ?? false)
               _item(Icons.group_outlined, 'Zarządzanie', p == SPage.manage,
@@ -1287,6 +1294,8 @@ class _AccountTile extends StatelessWidget {
       onSelected: (v) async {
         if (v == 'logout') {
           await gFFI.userModel.logOut();
+        } else if (v == 'password') {
+          await _passwordDialog(context);
         }
       },
       itemBuilder: (_) => [
@@ -1295,6 +1304,7 @@ class _AccountTile extends StatelessWidget {
           child: Text('${me.roleLabel}\n${me.tenantName}',
               style: TextStyle(fontSize: 12, color: SC.muted)),
         ),
+        PopupMenuItem<String>(value: 'password', child: Text('Zmień hasło')),
         PopupMenuItem<String>(value: 'logout', child: Text('Wyloguj')),
       ],
       child: Padding(
@@ -1327,6 +1337,73 @@ class _AccountTile extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _passwordDialog(BuildContext context) async {
+  final oldP = TextEditingController();
+  final newP = TextEditingController();
+  final newP2 = TextEditingController();
+  String? err;
+  var busy = false;
+  await showDialog(
+    context: context,
+    builder: (ctx) => Theme(
+      data: _syntlyTheme(context),
+      child: StatefulBuilder(builder: (ctx, setState) {
+        Future<void> save() async {
+          if (newP.text.length < 8) {
+            setState(() => err = 'Nowe hasło musi mieć co najmniej 8 znaków');
+            return;
+          }
+          if (newP.text != newP2.text) {
+            setState(() => err = 'Nowe hasła nie są takie same');
+            return;
+          }
+          setState(() => busy = true);
+          try {
+            await SyntlyApi.changePassword(oldP.text, newP.text);
+            if (ctx.mounted) Navigator.pop(ctx);
+            _toast('Hasło zmienione. Zaloguj się nowym hasłem.');
+            await gFFI.userModel.reset(resetOther: true);
+          } on SyntlyError catch (e) {
+            setState(() {
+              err = e.message;
+              busy = false;
+            });
+          } on SyntlyAuthError {
+            if (ctx.mounted) Navigator.pop(ctx);
+            await gFFI.userModel.reset(resetOther: true);
+          }
+        }
+
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text('Zmień hasło', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+          content: SizedBox(
+            width: 400,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Po zmianie hasła zostaniesz wylogowany na wszystkich urządzeniach.',
+                  style: TextStyle(fontSize: 13, color: SC.greyText)),
+              _label('Obecne hasło'),
+              TextField(controller: oldP, obscureText: true, autofocus: true),
+              _label('Nowe hasło (min. 8 znaków)'),
+              TextField(controller: newP, obscureText: true),
+              _label('Powtórz nowe hasło'),
+              TextField(controller: newP2, obscureText: true, onSubmitted: (_) => save()),
+              if (err != null) ...[
+                SizedBox(height: 12),
+                Text(err!, style: TextStyle(color: SC.danger, fontSize: 13)),
+              ],
+            ]),
+          ),
+          actions: [
+            OutlinedButton(style: _outlineBtn(), onPressed: () => Navigator.pop(ctx), child: Text('Anuluj')),
+            ElevatedButton(style: _primaryBtn(), onPressed: busy ? null : save, child: Text('Zmień hasło')),
+          ],
+        );
+      }),
+    ),
+  );
 }
 
 // ======================================================================
@@ -1466,6 +1543,142 @@ Widget _deviceIcon(SDevice d, {double size = 36}) {
       ),
     ),
   ]);
+}
+
+/// Kod z aplikacji w 6 osobnych polach (jak w Google Authenticator). Pod spodem jedno pole tekstowe,
+/// więc działa wklejanie całego kodu, Backspace i autouzupełnianie kodów z systemu.
+class OtpBoxes extends StatefulWidget {
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final VoidCallback onCompleted;
+  final bool error;
+  final bool enabled;
+  const OtpBoxes(
+      {Key? key,
+      required this.controller,
+      required this.focusNode,
+      required this.onCompleted,
+      this.error = false,
+      this.enabled = true})
+      : super(key: key);
+
+  @override
+  State<OtpBoxes> createState() => _OtpBoxesState();
+}
+
+class _OtpBoxesState extends State<OtpBoxes> {
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_refresh);
+    widget.focusNode.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_refresh);
+    widget.focusNode.removeListener(_refresh);
+    super.dispose();
+  }
+
+  Widget _box(int i, String text) {
+    final focused = widget.focusNode.hasFocus;
+    final active = focused && (i == text.length || (text.length == 6 && i == 5));
+    final ch = i < text.length ? text[i] : '';
+    final borderColor = widget.error
+        ? SC.danger
+        : active
+            ? SC.accent
+            : ch.isNotEmpty
+                ? SC.primary
+                : SC.borderStrong;
+    return AnimatedContainer(
+      duration: Duration(milliseconds: 120),
+      width: 46,
+      height: 58,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: active ? SC.selBg : SC.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor, width: active || widget.error ? 2 : 1.5),
+      ),
+      child: ch.isNotEmpty
+          ? Text(ch,
+              style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  color: SC.text,
+                  fontFeatures: [FontFeature.tabularFigures()]))
+          : active
+              ? Container(width: 2, height: 26, color: SC.accent)
+              : Text('·', style: TextStyle(fontSize: 22, color: SC.grey)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = widget.controller.text;
+    return Semantics(
+      label: 'Kod z aplikacji, 6 cyfr',
+      textField: true,
+      child: GestureDetector(
+        onTap: () => widget.focusNode.requestFocus(),
+        child: SizedBox(
+          height: 58,
+          child: Stack(children: [
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (var i = 0; i < 6; i++) ...[
+                if (i == 3) SizedBox(width: 16) else if (i > 0) SizedBox(width: 8),
+                _box(i, text),
+              ],
+            ]),
+            Positioned.fill(
+              child: Opacity(
+                opacity: 0,
+                child: TextField(
+                  controller: widget.controller,
+                  focusNode: widget.focusNode,
+                  enabled: widget.enabled,
+                  autofillHints: [AutofillHints.oneTimeCode],
+                  keyboardType: TextInputType.number,
+                  showCursor: false,
+                  enableInteractiveSelection: false,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(6)
+                  ],
+                  decoration: InputDecoration(border: InputBorder.none, filled: false, counterText: ''),
+                  onChanged: (v) {
+                    if (v.length == 6) widget.onCompleted();
+                  },
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// ID urządzenia: tylko cyfry, grupowane po 3 („123 456 789”).
+class _IdFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final cut = digits.length > 12 ? digits.substring(0, 12) : digits;
+    final b = StringBuffer();
+    for (var i = 0; i < cut.length; i++) {
+      if (i > 0 && i % 3 == 0) b.write(' ');
+      b.write(cut[i]);
+    }
+    final t = b.toString();
+    return TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
+  }
 }
 
 void _connect(BuildContext context, SDevice d, {bool files = false}) {
@@ -2558,6 +2771,7 @@ Future<void> _deviceMenu(BuildContext context, SDevice d, Offset pos) async {
     items: [
       PopupMenuItem(value: 'connect', child: Text('Połącz')),
       PopupMenuItem(value: 'files', child: Text('Przesyłanie plików')),
+      PopupMenuItem(value: 'details', child: Text('Szczegóły urządzenia')),
       PopupMenuItem(value: 'copy', child: Text('Kopiuj ID')),
       if (manager) ...[
         PopupMenuDivider(),
@@ -2577,6 +2791,9 @@ Future<void> _deviceMenu(BuildContext context, SDevice d, Offset pos) async {
       break;
     case 'files':
       _connect(context, d, files: true);
+      break;
+    case 'details':
+      await _deviceDetailsDialog(context, d);
       break;
     case 'copy':
       await Clipboard.setData(ClipboardData(text: d.id));
@@ -2609,6 +2826,89 @@ Future<void> _deviceMenu(BuildContext context, SDevice d, Offset pos) async {
       }
       break;
   }
+}
+
+Future<void> _deviceDetailsDialog(BuildContext context, SDevice d) async {
+  Map<String, dynamic>? info;
+  String? err;
+  try {
+    info = await SyntlyApi.deviceDetail(d.rowId);
+  } on SyntlyError catch (e) {
+    err = e.message;
+  } catch (_) {
+    err = 'Nie udało się pobrać szczegółów';
+  }
+  if (!context.mounted) return;
+  final rows = <(String, String)>[
+    ('ID', formatDeviceId(d.id)),
+    ('Status', d.online ? 'Online' : 'Offline · ${seenLabel(d, _c.now.value)}'),
+    ('Grupa', _c.groupName(d)),
+    ('Komputer', d.hostname),
+    ('Użytkownik Windows/macOS', d.username),
+    ('System', d.os),
+    ('Procesor', (info?['cpu'] ?? '').toString()),
+    ('Pamięć', (info?['memory'] ?? '').toString()),
+    ('Wersja Syntly Desk', d.version),
+    if (d.ip.isNotEmpty) ('Ostatni adres IP', d.ip),
+    ('Połączenia', (info?['connections'] ?? '—').toString()),
+    ('Dodane', (info?['created_at'] ?? '').toString()),
+  ];
+  await showDialog(
+    context: context,
+    builder: (ctx) => Theme(
+      data: _syntlyTheme(context),
+      child: AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        titlePadding: EdgeInsets.fromLTRB(24, 22, 24, 0),
+        title: Row(children: [
+          _deviceIcon(d, size: 44),
+          SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(d.name, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+              Text('ID ${formatDeviceId(d.id)}', style: TextStyle(fontSize: 13, color: SC.muted)),
+            ]),
+          ),
+        ]),
+        content: SizedBox(
+          width: 480,
+          child: err != null
+              ? Text(err, style: TextStyle(color: SC.danger))
+              : Column(mainAxisSize: MainAxisSize.min, children: [
+                  for (final r in rows)
+                    if (r.$2.trim().isNotEmpty)
+                      Container(
+                        padding: EdgeInsets.symmetric(vertical: 9),
+                        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: SC.rowLine))),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          SizedBox(
+                              width: 190,
+                              child: Text(r.$1, style: TextStyle(fontSize: 13, color: SC.muted))),
+                          Expanded(child: SelectableText(r.$2, style: TextStyle(fontSize: 14, color: SC.text))),
+                        ]),
+                      ),
+                ]),
+        ),
+        actions: [
+          OutlinedButton(style: _outlineBtn(), onPressed: () => Navigator.pop(ctx), child: Text('Zamknij')),
+          OutlinedButton(
+              style: _outlineBtn(),
+              onPressed: () {
+                Navigator.pop(ctx);
+                _connect(context, d, files: true);
+              },
+              child: Text('Pliki')),
+          ElevatedButton(
+              style: _primaryBtn(),
+              onPressed: () {
+                Navigator.pop(ctx);
+                _connect(context, d);
+              },
+              child: Text('Połącz')),
+        ],
+      ),
+    ),
+  );
 }
 
 Future<void> _renameDialog(BuildContext context, SDevice d) async {
@@ -2671,60 +2971,173 @@ class _ConnectPage extends StatefulWidget {
 class _ConnectPageState extends State<_ConnectPage> {
   final _id = TextEditingController();
 
+  String get _digits => _id.text.replaceAll(' ', '');
+
   void _go({bool files = false}) {
-    final id = _id.text.replaceAll(' ', '');
-    if (id.isEmpty) return;
-    connect(context, id, isFileTransfer: files);
+    if (_digits.length < 6) return;
+    connect(context, _digits, isFileTransfer: files);
+  }
+
+  Future<void> _paste() async {
+    final d = await Clipboard.getData(Clipboard.kTextPlain);
+    final v = _IdFormatter().formatEditUpdate(
+        TextEditingValue.empty, TextEditingValue(text: d?.text ?? ''));
+    setState(() => _id.value = v);
+  }
+
+  Widget _recent() {
+    return Obx(() {
+      final items = <Widget>[];
+      for (final id in _c.recentIds.take(6)) {
+        final d = _c.devices.firstWhereOrNull((x) => x.id == id);
+        items.add(Container(
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: SC.rowLine))),
+          child: Row(children: [
+            if (d != null) _deviceIcon(d, size: 34) else Icon(Icons.desktop_windows_outlined, color: SC.muted),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(d?.name ?? 'Urządzenie', overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600)),
+                Text('ID ${formatDeviceId(id)}${d != null ? ' · ${_c.groupName(d)}' : ''}',
+                    overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: SC.muted)),
+              ]),
+            ),
+            if (d != null) ...[_statusPill(d.online), SizedBox(width: 10)],
+            ElevatedButton(
+              style: (d?.online ?? false) ? _primaryBtn(height: 34) : _quietBtn(height: 34),
+              onPressed: () => connect(context, id),
+              child: Text('Połącz'),
+            ),
+          ]),
+        ));
+      }
+      if (items.isEmpty) return SizedBox.shrink();
+      return Container(
+        width: 560,
+        margin: EdgeInsets.only(top: 18),
+        decoration: BoxDecoration(
+            color: SC.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: SC.border)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 10),
+            child: Text('OSTATNIE POŁĄCZENIA',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: SC.muted)),
+          ),
+          ...items,
+        ]),
+      );
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final ready = _digits.length >= 6;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _PageHeader(
           title: 'Pomoc zdalna',
           subtitle: 'Połącz się z komputerem klienta po ID i haśle z programu Syntly Desk'),
       Expanded(
-        child: Center(
-          child: Container(
-            width: 520,
-            padding: EdgeInsets.all(28),
-            decoration: BoxDecoration(
-                color: SC.card,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: SC.border)),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('ID klienta',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              SizedBox(height: 8),
-              TextField(
-                controller: _id,
-                autofocus: true,
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: 2),
-                textAlign: TextAlign.center,
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9 ]'))],
-                decoration: InputDecoration(hintText: '000 000 000'),
-                onSubmitted: (_) => _go(),
-              ),
-              SizedBox(height: 16),
-              Row(children: [
-                Expanded(
-                  child: ElevatedButton(
-                      style: _primaryBtn(height: 46),
-                      onPressed: () => _go(),
-                      child: Text('Połącz')),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(vertical: 40),
+          child: Column(children: [
+            Container(
+              width: 560,
+              padding: EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                  color: SC.card,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: SC.border)),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(color: SC.selBg, borderRadius: BorderRadius.circular(12)),
+                    child: Icon(Icons.swap_horiz, color: SC.primary),
+                  ),
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Połącz z klientem', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                      Text('Poproś klienta o ID i hasło z okna Syntly Desk.',
+                          style: TextStyle(fontSize: 13, color: SC.greyText)),
+                    ]),
+                  ),
+                ]),
+                SizedBox(height: 22),
+                Text('ID klienta', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                SizedBox(height: 8),
+                TextField(
+                  controller: _id,
+                  autofocus: true,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [_IdFormatter()],
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => _go(),
+                  style: TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 4,
+                      color: SC.text,
+                      fontFeatures: [FontFeature.tabularFigures()]),
+                  decoration: InputDecoration(
+                    hintText: '123 456 789',
+                    hintStyle: TextStyle(fontSize: 32, fontWeight: FontWeight.w600, letterSpacing: 4, color: SC.borderStrong),
+                    contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                    prefixIcon: Padding(
+                      padding: EdgeInsets.only(left: 12),
+                      child: Icon(Icons.desktop_windows_outlined, color: SC.muted),
+                    ),
+                    suffixIcon: Padding(
+                      padding: EdgeInsets.only(right: 6),
+                      child: _id.text.isEmpty
+                          ? IconButton(
+                              tooltip: 'Wklej ID',
+                              icon: Icon(Icons.content_paste, size: 20, color: SC.muted),
+                              onPressed: _paste)
+                          : IconButton(
+                              tooltip: 'Wyczyść',
+                              icon: Icon(Icons.close, size: 20, color: SC.muted),
+                              onPressed: () => setState(() => _id.clear())),
+                    ),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: SC.borderStrong)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: SC.borderStrong)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: SC.accent, width: 2)),
+                  ),
                 ),
-                SizedBox(width: 10),
-                OutlinedButton(
-                    style: _outlineBtn(height: 46),
-                    onPressed: () => _go(files: true),
-                    child: Text('Przesyłanie plików')),
+                SizedBox(height: 16),
+                Row(children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                        style: _primaryBtn(height: 48),
+                        onPressed: ready ? () => _go() : null,
+                        icon: Icon(Icons.play_arrow_rounded, size: 20),
+                        label: Text('Połącz', style: TextStyle(fontSize: 15))),
+                  ),
+                  SizedBox(width: 10),
+                  OutlinedButton.icon(
+                      style: _outlineBtn(height: 48),
+                      onPressed: ready ? () => _go(files: true) : null,
+                      icon: Icon(Icons.folder_open_outlined, size: 18),
+                      label: Text('Pliki')),
+                ]),
+                SizedBox(height: 16),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.info_outline, size: 16, color: SC.muted),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                        'Po pierwszym połączeniu urządzenie pojawi się w Twojej liście w „Nieprzypisane”.',
+                        style: TextStyle(fontSize: 13, color: SC.greyText, height: 1.5)),
+                  ),
+                ]),
               ]),
-              SizedBox(height: 18),
-              Text(
-                  'Klient widzi ID i hasło w oknie programu Syntly Desk. Po pierwszym połączeniu urządzenie pojawi się w Twojej liście w „Nieprzypisane”.',
-                  style: TextStyle(fontSize: 13, color: SC.greyText, height: 1.5)),
-            ]),
-          ),
+            ),
+            _recent(),
+          ]),
         ),
       ),
       _StatusBar(),
@@ -2743,8 +3156,142 @@ class _HistoryPage extends StatefulWidget {
   State<_HistoryPage> createState() => _HistoryPageState();
 }
 
+class _HCol {
+  final String label;
+  final int flex;
+  final Widget Function(Map<String, dynamic>) cell;
+  const _HCol(this.label, this.flex, this.cell);
+}
+
+Widget _hText(String v, {bool bold = false, Color? color}) => Text(v.isEmpty ? '—' : v,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(color: color ?? (bold ? SC.text : SC.text2), fontWeight: bold ? FontWeight.w600 : FontWeight.w400));
+
+Widget _hDevice(Map<String, dynamic> r) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _hText((r['peer_name'] ?? '').toString(), bold: true),
+      Text('ID ${formatDeviceId((r['peer_id'] ?? '').toString())}', style: TextStyle(fontSize: 12, color: SC.muted)),
+    ]);
+
+String _hTech(Map<String, dynamic> r) {
+  final t = (r['technician'] ?? '').toString();
+  return t.isNotEmpty ? t : (r['from_name'] ?? '').toString();
+}
+
+String _duration(Map<String, dynamic> r) {
+  final close = (r['close_time'] ?? 0) as int;
+  if (close <= 0) return '—';
+  final start = DateTime.tryParse((r['created_at'] ?? '').toString().replaceFirst(' ', 'T'));
+  if (start == null) return '—';
+  final secs = close - start.millisecondsSinceEpoch ~/ 1000;
+  if (secs < 0) return '—';
+  if (secs < 60) return '$secs s';
+  final m = secs ~/ 60;
+  if (m < 60) return '$m min';
+  return '${m ~/ 60} godz. ${m % 60} min';
+}
+
 class _HistoryPageState extends State<_HistoryPage> {
-  final _rows = <SHistory>[];
+  String _tab = 'conn';
+
+  List<_HCol> get _cols {
+    switch (_tab) {
+      case 'files':
+        return [
+          _HCol('DATA', 10, (r) => _hText((r['created_at'] ?? '').toString())),
+          _HCol('URZĄDZENIE', 13, _hDevice),
+          _HCol('TECHNIK', 10, (r) => _hText(_hTech(r))),
+          _HCol('PLIK LUB FOLDER', 20, (r) => Row(children: [
+                Icon((r['is_file'] ?? true) == true ? Icons.insert_drive_file_outlined : Icons.folder_outlined,
+                    size: 16, color: SC.muted),
+                SizedBox(width: 6),
+                Expanded(
+                    child: Tooltip(
+                        message: (r['path'] ?? '').toString(),
+                        child: _hText((r['path'] ?? '').toString()))),
+              ])),
+          _HCol('KIERUNEK', 11, (r) => _hText(
+              (r['type'] ?? 0) == 1 ? 'Wysłano do klienta' : 'Pobrano od klienta')),
+        ];
+      case 'logins':
+        return [
+          _HCol('DATA', 10, (r) => _hText((r['created_at'] ?? '').toString())),
+          _HCol('OSOBA', 12, (r) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _hText(((r['name'] ?? '') as String).isNotEmpty ? r['name'] : (r['username'] ?? '').toString(), bold: true),
+                Text((r['username'] ?? '').toString(), style: TextStyle(fontSize: 12, color: SC.muted)),
+              ])),
+          _HCol('GDZIE', 9, (r) => _hText(switch ((r['client'] ?? '').toString()) {
+                'webadmin' => 'Panel www',
+                'webclient' => 'Przeglądarka',
+                _ => 'Syntly Desk Admin',
+              })),
+          _HCol('SYSTEM', 8, (r) => _hText((r['platform'] ?? '').toString())),
+          _HCol('ADRES IP', 9, (r) => _hText((r['ip'] ?? '').toString())),
+        ];
+      default:
+        return [
+          _HCol('DATA', 10, (r) => _hText((r['created_at'] ?? '').toString())),
+          _HCol('URZĄDZENIE', 16, _hDevice),
+          _HCol('TECHNIK', 12, (r) => _hText(_hTech(r))),
+          _HCol('CZAS', 8, (r) => _hText(_duration(r))),
+          _HCol('RODZAJ', 8, (r) => _hText(switch ((r['type'] ?? 0) as int) {
+                1 => 'Pliki',
+                2 => 'Kamera',
+                3 => 'Terminal',
+                4 => 'Tunel',
+                _ => 'Pulpit zdalny',
+              })),
+        ];
+    }
+  }
+
+  String get _path => switch (_tab) {
+        'files' => '/history/files',
+        'logins' => '/history/logins',
+        _ => '/history',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tabBtn(String k, String label) => Padding(
+          padding: EdgeInsets.only(right: 6),
+          child: OutlinedButton(
+              style: _outlineBtn(on: _tab == k), onPressed: () => setState(() => _tab = k), child: Text(label)),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _PageHeader(
+        title: 'Historia',
+        subtitle: _c.isManager ? 'Wszystkie działania w Twojej firmie' : 'Twoje urządzenia i logowania',
+      ),
+      Padding(
+        padding: EdgeInsets.fromLTRB(28, 16, 28, 0),
+        child: Row(children: [
+          tabBtn('conn', 'Połączenia'),
+          tabBtn('files', 'Przesyłanie plików'),
+          tabBtn('logins', 'Logowania'),
+        ]),
+      ),
+      Expanded(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(28, 16, 28, 16),
+          child: _PagedTable(key: ValueKey(_tab), path: _path, cols: _cols),
+        ),
+      ),
+      _StatusBar(),
+    ]);
+  }
+}
+
+class _PagedTable extends StatefulWidget {
+  final String path;
+  final List<_HCol> cols;
+  const _PagedTable({Key? key, required this.path, required this.cols}) : super(key: key);
+
+  @override
+  State<_PagedTable> createState() => _PagedTableState();
+}
+
+class _PagedTableState extends State<_PagedTable> {
+  final _rows = <Map<String, dynamic>>[];
   int _total = 0;
   int _page = 0;
   bool _busy = false;
@@ -2760,7 +3307,7 @@ class _HistoryPageState extends State<_HistoryPage> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final (list, total) = await SyntlyApi.history(_page + 1);
+      final (list, total) = await SyntlyApi.page(widget.path, _page + 1);
       _page++;
       _rows.addAll(list);
       _total = total;
@@ -2773,135 +3320,67 @@ class _HistoryPageState extends State<_HistoryPage> {
     if (mounted) setState(() => _busy = false);
   }
 
-  String _duration(SHistory h) {
-    if (h.closeTime <= 0) return '—';
-    final start = DateTime.tryParse(h.createdAt.replaceFirst(' ', 'T'));
-    if (start == null) return '—';
-    final secs = h.closeTime - start.millisecondsSinceEpoch ~/ 1000;
-    if (secs < 0) return '—';
-    if (secs < 60) return '$secs s';
-    final m = secs ~/ 60;
-    if (m < 60) return '$m min';
-    return '${m ~/ 60} godz. ${m % 60} min';
-  }
-
-  String _type(int t) => switch (t) {
-        1 => 'Pliki',
-        2 => 'Kamera',
-        3 => 'Terminal',
-        4 => 'Tunel',
-        _ => 'Pulpit zdalny',
-      };
-
   @override
   Widget build(BuildContext context) {
-    final headStyle = TextStyle(
-        fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: SC.muted);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _PageHeader(
-        title: 'Historia połączeń',
-        subtitle: _total > 0 ? '$_total połączeń' : null,
-        trailing: IconButton(
-          tooltip: 'Odśwież',
-          icon: Icon(Icons.refresh, color: SC.text2),
-          onPressed: () {
-            _rows.clear();
-            _page = 0;
-            _more();
-          },
+    final hs = TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: SC.muted);
+    return Container(
+      decoration: BoxDecoration(
+          color: SC.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: SC.border)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          child: Row(children: [
+            for (final c in widget.cols) Expanded(flex: c.flex, child: Text(c.label, style: hs)),
+            IconButton(
+              tooltip: 'Odśwież',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.refresh, size: 18, color: SC.muted),
+              onPressed: () {
+                _rows.clear();
+                _page = 0;
+                _more();
+              },
+            ),
+          ]),
         ),
-      ),
-      Expanded(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(28, 16, 28, 16),
-          child: Container(
-            decoration: BoxDecoration(
-                color: SC.card,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: SC.border)),
-            clipBehavior: Clip.antiAlias,
-            child: Column(children: [
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                child: Row(children: [
-                  Expanded(flex: 10, child: Text('DATA', style: headStyle)),
-                  Expanded(flex: 16, child: Text('URZĄDZENIE', style: headStyle)),
-                  Expanded(flex: 12, child: Text('TECHNIK', style: headStyle)),
-                  Expanded(flex: 8, child: Text('CZAS', style: headStyle)),
-                  Expanded(flex: 8, child: Text('RODZAJ', style: headStyle)),
-                ]),
-              ),
-              Expanded(
-                child: _err != null && _rows.isEmpty
-                    ? Center(child: Text(_err!, style: TextStyle(color: SC.danger)))
-                    : _rows.isEmpty && !_busy
-                        ? Center(
-                            child: Text('Brak połączeń',
-                                style: TextStyle(color: SC.muted)))
-                        : ListView.builder(
-                            itemCount: _rows.length + (_rows.length < _total ? 1 : 0),
-                            itemBuilder: (ctx, i) {
-                              if (i >= _rows.length) {
-                                return Padding(
-                                  padding: EdgeInsets.all(12),
-                                  child: Center(
-                                    child: OutlinedButton(
-                                        style: _outlineBtn(),
-                                        onPressed: _busy ? null : _more,
-                                        child: Text('Pokaż starsze')),
-                                  ),
-                                );
-                              }
-                              final h = _rows[i];
-                              return Container(
-                                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                                decoration: BoxDecoration(
-                                    border: Border(top: BorderSide(color: SC.rowLine))),
-                                child: Row(children: [
-                                  Expanded(
-                                      flex: 10,
-                                      child: Text(h.createdAt,
-                                          style: TextStyle(color: SC.text2))),
-                                  Expanded(
-                                    flex: 16,
-                                    child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(h.peerName.isEmpty ? '—' : h.peerName,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(fontWeight: FontWeight.w600)),
-                                          Text('ID ${formatDeviceId(h.peerId)}',
-                                              style: TextStyle(
-                                                  fontSize: 12, color: SC.muted)),
-                                        ]),
-                                  ),
-                                  Expanded(
-                                      flex: 12,
-                                      child: Text(
-                                          h.technician.isNotEmpty
-                                              ? h.technician
-                                              : (h.fromName.isNotEmpty ? h.fromName : '—'),
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(color: SC.text2))),
-                                  Expanded(
-                                      flex: 8,
-                                      child: Text(_duration(h),
-                                          style: TextStyle(color: SC.text2))),
-                                  Expanded(
-                                      flex: 8,
-                                      child: Text(_type(h.type),
-                                          style: TextStyle(color: SC.text2))),
-                                ]),
-                              );
-                            },
-                          ),
-              ),
-            ]),
-          ),
+        Expanded(
+          child: _err != null && _rows.isEmpty
+              ? Center(child: Text(_err!, style: TextStyle(color: SC.danger)))
+              : _rows.isEmpty
+                  ? Center(
+                      child: _busy
+                          ? CircularProgressIndicator(color: SC.primary)
+                          : Text('Brak wpisów', style: TextStyle(color: SC.muted)))
+                  : ListView.builder(
+                      itemCount: _rows.length + (_rows.length < _total ? 1 : 0),
+                      itemBuilder: (ctx, i) {
+                        if (i >= _rows.length) {
+                          return Padding(
+                            padding: EdgeInsets.all(12),
+                            child: Center(
+                              child: OutlinedButton(
+                                  style: _outlineBtn(), onPressed: _busy ? null : _more, child: Text('Pokaż starsze')),
+                            ),
+                          );
+                        }
+                        final r = _rows[i];
+                        return Container(
+                          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          decoration: BoxDecoration(border: Border(top: BorderSide(color: SC.rowLine))),
+                          child: Row(children: [
+                            for (final c in widget.cols)
+                              Expanded(
+                                  flex: c.flex,
+                                  child: Padding(padding: EdgeInsets.only(right: 12), child: c.cell(r))),
+                            SizedBox(width: 40),
+                          ]),
+                        );
+                      },
+                    ),
         ),
-      ),
-      _StatusBar(),
-    ]);
+      ]),
+    );
   }
 }
 
@@ -3310,6 +3789,41 @@ Future<bool?> _userDialog(BuildContext context, SUser? u) {
                       style: TextStyle(fontSize: 12, color: SC.muted)),
                   if (!isAdmin) ...[
                     _label('Dostęp do grup'),
+                    if (_c.groups.isNotEmpty)
+                      Container(
+                        margin: EdgeInsets.only(bottom: 4),
+                        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(color: SC.selBg, borderRadius: BorderRadius.circular(10)),
+                        child: InkWell(
+                          onTap: () => setState(() {
+                            final all = _c.groups.every((g) => groupIds.contains(g.id));
+                            if (all) {
+                              groupIds.clear();
+                            } else {
+                              groupIds.addAll(_c.groups.map((g) => g.id));
+                            }
+                          }),
+                          child: Row(children: [
+                            _checkbox(_c.groups.every((g) => groupIds.contains(g.id)), () {
+                              setState(() {
+                                final all = _c.groups.every((g) => groupIds.contains(g.id));
+                                if (all) {
+                                  groupIds.clear();
+                                } else {
+                                  groupIds.addAll(_c.groups.map((g) => g.id));
+                                }
+                              });
+                            }),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text('Wszystkie grupy (${_c.groups.length})',
+                                  style: TextStyle(fontWeight: FontWeight.w600, color: SC.selText)),
+                            ),
+                            Text('${groupIds.where((id) => _c.groups.any((g) => g.id == id)).length} z ${_c.groups.length}',
+                                style: TextStyle(fontSize: 12, color: SC.muted)),
+                          ]),
+                        ),
+                      ),
                     if (_c.groups.isEmpty)
                       Text('Najpierw utwórz grupy w zakładce Urządzenia.',
                           style: TextStyle(color: SC.muted)),
@@ -3353,6 +3867,25 @@ Future<bool?> _userDialog(BuildContext context, SUser? u) {
                     ]),
                   ],
                   if (u != null && !isSelf) ...[
+                    _label('Sesje'),
+                    Row(children: [
+                      Expanded(
+                        child: Text('Wyloguj tę osobę z aplikacji na wszystkich komputerach.',
+                            style: TextStyle(fontSize: 13, color: SC.text2)),
+                      ),
+                      OutlinedButton(
+                        style: _outlineBtn(height: 36),
+                        onPressed: () async {
+                          try {
+                            await SyntlyApi.updateUser(u.id, {'logout': true});
+                            _toast('Wylogowano ${u.displayName} ze wszystkich urządzeń');
+                          } on SyntlyError catch (e) {
+                            setState(() => err = e.message);
+                          }
+                        },
+                        child: Text('Wyloguj wszędzie'),
+                      ),
+                    ]),
                     _label('Konto'),
                     Row(children: [
                       _checkbox(!enabled, () => setState(() => enabled = !enabled)),
