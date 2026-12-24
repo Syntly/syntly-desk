@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/hbbs/hbbs.dart';
+import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
+import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -439,7 +441,7 @@ class SyntlyApi {
 // Stan aplikacji
 // ======================================================================
 
-enum SPage { devices, connect, history, manage }
+enum SPage { devices, connect, history, manage, settings }
 
 const kColDefs = <String, String>{
   'id': 'ID',
@@ -1203,6 +1205,8 @@ class SyntlyHome extends StatelessWidget {
                   return _HistoryPage();
                 case SPage.manage:
                   return _c.isManager ? _ManagePage() : _DevicesPage();
+                case SPage.settings:
+                  return _SettingsPage();
                 default:
                   return _DevicesPage();
               }
@@ -1285,8 +1289,8 @@ class _Sidebar extends StatelessWidget {
               _item(Icons.group_outlined, 'Zarządzanie', p == SPage.manage,
                   () => _c.page.value = SPage.manage),
             Spacer(),
-            _item(Icons.settings_outlined, 'Ustawienia', false,
-                () => DesktopTabPage.onAddSetting()),
+            _item(Icons.settings_outlined, 'Ustawienia', p == SPage.settings,
+                () => _c.page.value = SPage.settings),
             _item(Icons.help_outline, 'Pomoc', false,
                 () => launchUrl(Uri.parse('https://syntly.pl'))),
             SizedBox(height: 8),
@@ -1362,6 +1366,322 @@ class _AccountTile extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Ustawienia (własna strona Syntly; reszta opcji RustDeska w „Zaawansowane”)
+// ---------------------------------------------------------------------------
+
+class _SettingsPage extends StatefulWidget {
+  const _SettingsPage();
+
+  @override
+  State<_SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<_SettingsPage> {
+  String _version = '';
+  List<List<String>> _langs = [];
+
+  @override
+  void initState() {
+    super.initState();
+    () async {
+      final v = await bind.mainGetVersion();
+      List<List<String>> langs = [];
+      try {
+        final raw = jsonDecode(await bind.mainGetLangs()) as List;
+        langs = raw.map((e) => [(e as List)[0].toString(), e[1].toString()]).toList();
+      } catch (_) {}
+      if (mounted) {
+        setState(() {
+          _version = v;
+          _langs = langs;
+        });
+      }
+    }();
+  }
+
+  Widget _card(String title, IconData icon, List<Widget> children, {String? subtitle}) => Container(
+        margin: EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+            color: SC.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: SC.border)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 6),
+            child: Row(children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(color: SC.selBg, borderRadius: BorderRadius.circular(9)),
+                child: Icon(icon, size: 18, color: SC.primary),
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SC.text)),
+                  if (subtitle != null)
+                    Text(subtitle, style: TextStyle(fontSize: 12, color: SC.muted)),
+                ]),
+              ),
+            ]),
+          ),
+          ...children,
+          SizedBox(height: 8),
+        ]),
+      );
+
+  Widget _row(String label, Widget control, {String? hint}) => Container(
+        padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: SC.rowLine))),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: TextStyle(fontSize: 14, color: SC.text)),
+              if (hint != null)
+                Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Text(hint, style: TextStyle(fontSize: 12, color: SC.muted)),
+                ),
+            ]),
+          ),
+          SizedBox(width: 16),
+          control,
+        ]),
+      );
+
+  /// Przełącznik w stylu segmentów (np. Jasny / Ciemny / Systemowy).
+  Widget _seg(List<(String, String)> items, String value, Future<void> Function(String)? onChanged) {
+    return Container(
+      padding: EdgeInsets.all(3),
+      decoration: BoxDecoration(
+          color: SC.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: SC.border)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final it in items)
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onChanged == null || it.$1 == value
+                ? null
+                : () async {
+                    await onChanged(it.$1);
+                    if (mounted) setState(() {});
+                  },
+            child: AnimatedContainer(
+              duration: Duration(milliseconds: 150),
+              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: BoxDecoration(
+                color: it.$1 == value ? SC.card : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: it.$1 == value
+                    ? [BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 1))]
+                    : null,
+              ),
+              child: Text(it.$2,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: it.$1 == value ? FontWeight.w600 : FontWeight.w400,
+                      color: onChanged == null
+                          ? SC.muted
+                          : (it.$1 == value ? SC.text : SC.text2))),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _dropdown(List<(String, String)> items, String value, Future<void> Function(String)? onChanged) {
+    final v = items.any((e) => e.$1 == value) ? value : items.first.$1;
+    return Container(
+      height: 36,
+      padding: EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+          color: SC.bg, borderRadius: BorderRadius.circular(9), border: Border.all(color: SC.border)),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: v,
+          isDense: true,
+          dropdownColor: SC.card,
+          borderRadius: BorderRadius.circular(10),
+          style: TextStyle(fontSize: 13, color: SC.text),
+          icon: Icon(Icons.expand_more, size: 18, color: SC.muted),
+          items: [for (final e in items) DropdownMenuItem(value: e.$1, child: Text(e.$2))],
+          onChanged: onChanged == null
+              ? null
+              : (x) async {
+                  if (x == null) return;
+                  await onChanged(x);
+                  if (mounted) setState(() {});
+                },
+        ),
+      ),
+    );
+  }
+
+  Widget _switch(bool on, Future<void> Function(bool)? onChanged) => Switch(
+        value: on,
+        activeColor: Colors.white,
+        activeTrackColor: SC.primary,
+        inactiveThumbColor: Colors.white,
+        inactiveTrackColor: SC.border,
+        onChanged: onChanged == null
+            ? null
+            : (v) async {
+                await onChanged(v);
+                if (mounted) setState(() {});
+              },
+      );
+
+  /// Domyślna opcja nowych sesji (zapisywana jak w ustawieniach RustDeska).
+  Widget _defaultOption(String label, String key, {String? hint}) {
+    final on = getOtherDefaultSettingOption(key) == 'Y';
+    return _row(
+      label,
+      _switch(
+          on,
+          isOtherDefaultSettingReadOnly(key)
+              ? null
+              : (v) => setOtherDefaultSettingOption(
+                  key, v ? 'Y' : (key == kOptionEnableFileCopyPaste ? 'N' : defaultOptionNo))),
+      hint: hint,
+    );
+  }
+
+  Widget _userDefault(String key, List<(String, String)> items, {bool seg = true}) {
+    final value = bind.mainGetUserDefaultOption(key: key);
+    final fixed = isOptionFixed(key);
+    Future<void> set(String v) => bind.mainSetUserDefaultOption(key: key, value: v);
+    return seg ? _seg(items, value, fixed ? null : set) : _dropdown(items, value, fixed ? null : set);
+  }
+
+  Widget _localBool(String label, String key, {String? hint}) => _row(
+        label,
+        _switch(mainGetLocalBoolOptionSync(key),
+            isOptionFixed(key) ? null : (v) async => await mainSetLocalBoolOption(key, v)),
+        hint: hint,
+      );
+
+  List<(String, String)> _codecs() {
+    final list = <(String, String)>[('auto', 'Automatycznie'), ('vp8', 'VP8'), ('vp9', 'VP9'), ('av1', 'AV1')];
+    try {
+      final Map hw = jsonDecode(bind.mainSupportedHwdecodings());
+      if (hw['h264'] == true) list.add(('h264', 'H264 (sprzętowo)'));
+      if (hw['h265'] == true) list.add(('h265', 'H265 (sprzętowo)'));
+    } catch (_) {}
+    return list;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final me = _c.me.value;
+    final theme = MyTheme.getThemeModePreference().toShortString();
+    final lang = bind.mainGetLocalOption(key: kCommConfKeyLang);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _PageHeader(title: 'Ustawienia', subtitle: 'Wygląd, domyślne ustawienia sesji i konto'),
+      Expanded(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(28, 20, 28, 20),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 760),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _card('Wygląd', Icons.palette_outlined, [
+                  _row(
+                      'Motyw',
+                      _seg([('light', 'Jasny'), ('dark', 'Ciemny'), ('system', 'Systemowy')], theme,
+                          isOptionFixed(kCommConfKeyTheme)
+                              ? null
+                              : (v) => MyTheme.changeDarkMode(MyTheme.themeModeFromString(v)))),
+                  _row(
+                    'Język sesji zdalnej',
+                    _dropdown([('default', 'Systemowy'), for (final l in _langs) (l[0], l[1])],
+                        lang.isEmpty ? 'default' : lang, isOptionFixed(kCommConfKeyLang) ? null : (v) async {
+                      await bind.mainSetLocalOption(key: kCommConfKeyLang, value: v);
+                      reloadAllWindows();
+                      bind.mainChangeLanguage(lang: v);
+                    }),
+                    hint: 'Pasek narzędzi i okna podczas połączenia. Panel Syntly jest po polsku.',
+                  ),
+                ]),
+                _card('Sesja zdalna', Icons.tune, subtitle: 'Domyślne dla nowych połączeń – w trakcie sesji zmienisz je z paska narzędzi', [
+                  _row('Widok',
+                      _userDefault(kOptionViewStyle, [(kRemoteViewStyleAdaptive, 'Dopasuj do okna'), (kRemoteViewStyleOriginal, 'Oryginalny rozmiar')])),
+                  _row(
+                      'Jakość obrazu',
+                      _userDefault(kOptionImageQuality, [
+                        (kRemoteImageQualityBest, 'Najlepsza'),
+                        (kRemoteImageQualityBalanced, 'Zrównoważona'),
+                        (kRemoteImageQualityLow, 'Najszybsza'),
+                      ]),
+                      hint: 'Przy słabym internecie wybierz „Najszybsza”.'),
+                  _row('Kodek obrazu', _userDefault(kOptionCodecPreference, _codecs(), seg: false)),
+                  _defaultOption('Pokazuj kursor klienta', kOptionShowRemoteCursor),
+                  _defaultOption('Kopiowanie i wklejanie plików', kOptionEnableFileCopyPaste,
+                      hint: 'Ctrl+C / Ctrl+V plików między Twoim komputerem a klientem.'),
+                  _defaultOption('Wyłącz schowek', kOptionDisableClipboard),
+                  _defaultOption('Wycisz dźwięk klienta', kOptionDisableAudio),
+                  _defaultOption('Zablokuj komputer klienta po rozłączeniu', kOptionLockAfterSessionEnd,
+                      hint: 'Dobre przy pracy na serwerach i komputerach bez nadzoru.'),
+                  _defaultOption('Pokazuj jakość połączenia', kOptionShowQualityMonitor),
+                  _defaultOption('Wierne kolory (4:4:4)', kOptionI444, hint: 'Ostrzejszy tekst, większe zużycie łącza.'),
+                ]),
+                _card('Okna i karty', Icons.tab_outlined, [
+                  _localBool('Otwieraj połączenia w kartach', kOptionOpenNewConnInTabs,
+                      hint: 'Wyłączone: każde połączenie w osobnym oknie.'),
+                  _localBool('Pytaj przed zamknięciem kilku kart', kOptionEnableConfirmClosingTabs),
+                  _localBool('Nie usypiaj komputera podczas połączenia', kOptionKeepAwakeDuringOutgoingSessions),
+                ]),
+                if (me != null)
+                  _card('Konto i bezpieczeństwo', Icons.verified_user_outlined, [
+                    _row('Zalogowano jako', Text('${me.displayName} (${me.username})', style: TextStyle(color: SC.text2))),
+                    _row('Rola', Text(me.isSuper ? me.roleLabel : '${me.roleLabel} · ${me.tenantName}', style: TextStyle(color: SC.text2))),
+                    _row(
+                        'Weryfikacja dwuetapowa',
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.check_circle, size: 16, color: SC.greenText),
+                          SizedBox(width: 6),
+                          Text('Google Authenticator', style: TextStyle(color: SC.greenText, fontWeight: FontWeight.w600)),
+                        ]),
+                        hint: 'Nowy telefon lub zgubiony? Poproś administratora firmy o reset.'),
+                    _row(
+                        'Hasło',
+                        OutlinedButton(
+                            style: _outlineBtn(height: 36),
+                            onPressed: () => _passwordDialog(context),
+                            child: Text('Zmień hasło'))),
+                    _row(
+                        'Wyloguj z tego komputera',
+                        OutlinedButton(
+                            style: _outlineBtn(height: 36),
+                            onPressed: () => gFFI.userModel.logOut(),
+                            child: Text('Wyloguj', style: TextStyle(color: SC.danger)))),
+                  ]),
+                _card('O programie', Icons.info_outline, [
+                  _row('Wersja', SelectableText(_version.isEmpty ? '—' : _version, style: TextStyle(color: SC.text2))),
+                  _row('Serwer', Text('desk.syntly.pl', style: TextStyle(color: SC.text2))),
+                  _row(
+                    'Licencja',
+                    TextButton(
+                        onPressed: () => launchUrl(Uri.parse('https://github.com/Syntly/syntly-desk')),
+                        child: Text('Kod źródłowy (AGPL-3.0)')),
+                    hint: 'Syntly Desk powstał na bazie otwartego RustDeska.',
+                  ),
+                  _row(
+                    'Pozostałe ustawienia',
+                    OutlinedButton(
+                        style: _outlineBtn(height: 36),
+                        onPressed: () => DesktopTabPage.onAddSetting(),
+                        child: Text('Zaawansowane…')),
+                    hint: 'Pełne ustawienia RustDeska (skróty, nagrywanie, sieć).',
+                  ),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      ),
+      _StatusBar(),
+    ]);
   }
 }
 
