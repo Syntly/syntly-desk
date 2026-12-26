@@ -50,4 +50,4 @@ jobs:
         working-directory: flutter
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib/syntly lib/desktop/pages/desktop_tab_page.dart lib/desktop/pages/desktop_home_page.dart
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib/syntly lib/desktop/pages/desktop_tab_page.dart lib/desktop/pages/desktop_home_page.dart lib/desktop/pages/install_page.dart

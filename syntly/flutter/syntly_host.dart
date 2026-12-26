@@ -10,7 +10,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
+import 'package:flutter_hbb/utils/multi_window_manager.dart';
 import 'package:http/http.dart' as http;
+
+const kSyntlyInstallOffered = 'syntly-install-offered';
 
 class SyntlyHostCard extends StatefulWidget {
   const SyntlyHostCard({Key? key}) : super(key: key);
@@ -29,6 +32,16 @@ class _SyntlyHostCardState extends State<SyntlyHostCard> {
     super.initState();
     _refresh();
     _timer = Timer.periodic(const Duration(seconds: 60), (_) => _refresh());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offerInstall());
+  }
+
+  /// Pierwsze uruchomienie bez instalacji (Windows): raz otwiera kreator instalacji.
+  Future<void> _offerInstall() async {
+    if (!isWindows || bind.isDisableInstallation() || bind.mainIsInstalled()) return;
+    if (bind.mainGetLocalOption(key: kSyntlyInstallOffered) == 'Y') return;
+    await bind.mainSetLocalOption(key: kSyntlyInstallOffered, value: 'Y');
+    await rustDeskWinManager.closeAllSubWindows();
+    bind.mainGotoInstall();
   }
 
   @override

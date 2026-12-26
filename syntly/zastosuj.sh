@@ -63,6 +63,16 @@ import 'package:flutter_hbb/syntly/syntly_host.dart';"
 zamien "$HOME_PAGE" "      if (!isOutgoingOnly) buildPasswordBoard(context)," \
 "      if (!isOutgoingOnly) buildPasswordBoard(context),
       if (isIncomingOnly) const SyntlyHostCard(),"
+# Syntly Desk dla klienta: własny kreator instalacji zamiast strony instalacji RustDeska
+cp syntly/flutter/syntly_install.dart flutter/lib/syntly/syntly_install.dart
+INSTALL_PAGE=flutter/lib/desktop/pages/install_page.dart
+zamien "$INSTALL_PAGE" "import 'package:flutter_hbb/models/state_model.dart';" \
+"import 'package:flutter_hbb/models/state_model.dart';
+import 'package:flutter_hbb/syntly/syntly_install.dart';"
+zamien "$INSTALL_PAGE" "        page: _InstallPageBody(" \
+"        page: bind.isIncomingOnly()
+            ? const SyntlyInstallBody(key: ValueKey(label))
+            : _InstallPageBody("
 TAB=flutter/lib/desktop/pages/desktop_tab_page.dart
 zamien "$TAB" "import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';" \
 "import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
