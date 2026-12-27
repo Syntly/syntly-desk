@@ -13,6 +13,7 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/hbbs/hbbs.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/utils/multi_window_manager.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -685,6 +686,19 @@ class SyntlyAdminRoot extends StatefulWidget {
 
 class _SyntlyAdminRootState extends State<SyntlyAdminRoot> {
   bool? _wasLoggedIn;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offerInstall());
+  }
+
+  /// Pierwsze uruchomienie bez instalacji (Windows): raz otwiera kreator instalacji Admina.
+  Future<void> _offerInstall() async {
+    if (!_syntlyCanInstall()) return;
+    if (bind.mainGetLocalOption(key: _kInstallOffered) == 'Y') return;
+    await _syntlyGoInstall();
+  }
 
   Future<void> _fitWindow(bool loggedIn) async {
     if (_wasLoggedIn == loggedIn) return;
@@ -1666,6 +1680,20 @@ class _SettingsPageState extends State<_SettingsPage> {
                         child: Text('Kod źródłowy (AGPL-3.0)')),
                     hint: 'Syntly Desk powstał na bazie otwartego RustDeska.',
                   ),
+                  if (isWindows)
+                    _row(
+                      'Instalacja',
+                      _syntlyCanInstall()
+                          ? ElevatedButton(
+                              style: _primaryBtn(),
+                              onPressed: () => _syntlyGoInstall(),
+                              child: Text('Zainstaluj na tym komputerze'))
+                          : Text(bind.mainIsInstalled() ? 'Zainstalowany' : 'Wersja przenośna',
+                              style: TextStyle(color: SC.text2)),
+                      hint: _syntlyCanInstall()
+                          ? 'Skrót na pulpicie i w menu Start; bez usługi systemowej, nikt się z Tobą nie połączy.'
+                          : null,
+                    ),
                   _row(
                     'Pozostałe ustawienia',
                     OutlinedButton(
@@ -1683,6 +1711,16 @@ class _SettingsPageState extends State<_SettingsPage> {
       _StatusBar(),
     ]);
   }
+}
+
+const _kInstallOffered = 'syntly-install-offered';
+
+bool _syntlyCanInstall() => isWindows && !bind.isDisableInstallation() && !bind.mainIsInstalled();
+
+Future<void> _syntlyGoInstall() async {
+  await bind.mainSetLocalOption(key: _kInstallOffered, value: 'Y');
+  await rustDeskWinManager.closeAllSubWindows();
+  bind.mainGotoInstall();
 }
 
 Future<void> _passwordDialog(BuildContext context) async {

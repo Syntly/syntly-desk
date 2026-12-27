@@ -42,7 +42,7 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { target: aarch64-apple-darwin, os: macos-15, arch: aarch64, nazwa: apple-silicon, extra-build-args: "--screencapturekit" }
+          - { target: aarch64-apple-darwin, os: macos-26, arch: aarch64, nazwa: apple-silicon, extra-build-args: "--screencapturekit" }
           - { target: x86_64-apple-darwin, os: macos-26-intel, arch: x86_64, nazwa: intel, extra-build-args: "" }
     steps:
       - name: Export GitHub Actions cache environment variables

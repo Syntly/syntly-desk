@@ -1,8 +1,8 @@
-// Syntly Desk (klient): instalator w stylu Syntly.
+// Syntly Desk i Syntly Desk Admin: instalator w stylu Syntly (teksty dla klienta albo dla technika).
 // Otwiera się przy pierwszym uruchomieniu pliku SyntlyDesk-…-install.exe (mechanizm RustDeska:
 // nazwa kończąca się na „install.exe” uruchamia stronę instalacji) albo z przycisku „Zainstaluj”.
-// Kopiowane do flutter/lib/syntly/ przez syntly/zastosuj.sh; zastępuje treść InstallPage,
-// gdy program jest klientem (isIncomingOnly). Sama instalacja to bind.installInstallMe RustDeska.
+// Kopiowane do flutter/lib/syntly/ przez syntly/zastosuj.sh; zastępuje treść InstallPage w obu
+// aplikacjach. Sama instalacja to bind.installInstallMe RustDeska (Admin: bez usługi i autostartu).
 
 import 'dart:async';
 import 'dart:convert';
@@ -52,6 +52,7 @@ class _SyntlyInstallBodyState extends State<SyntlyInstallBody> with WindowListen
   bool _slow = false; // instalacja trwa długo (np. anulowana zgoda administratora)
   Timer? _slowTimer;
   late final bool _update;
+  final bool _admin = bind.isOutgoingOnly();
 
   @override
   void initState() {
@@ -160,10 +161,11 @@ class _SyntlyInstallBodyState extends State<SyntlyInstallBody> with WindowListen
         Row(children: [
           ClipRRect(borderRadius: BorderRadius.circular(10), child: loadIcon(40)),
           const SizedBox(width: 12),
-          const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Syntly Desk',
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Syntly Desk',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white)),
-            Text('Zdalna pomoc IT', style: TextStyle(fontSize: 12, color: Color(0xFF8FA5BE))),
+            Text(_admin ? 'Admin · dla techników' : 'Zdalna pomoc IT',
+                style: const TextStyle(fontSize: 12, color: Color(0xFF8FA5BE))),
           ]),
         ]),
         const SizedBox(height: 40),
@@ -231,21 +233,32 @@ class _SyntlyInstallBodyState extends State<SyntlyInstallBody> with WindowListen
       );
 
   Widget _welcome() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_update ? 'Zaktualizuj Syntly Desk' : 'Zainstaluj Syntly Desk',
+        Text('${_update ? 'Zaktualizuj' : 'Zainstaluj'} $_name',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: _IC.text)),
         const SizedBox(height: 6),
         Text(
             _update
-                ? 'Na tym komputerze jest już Syntly Desk. Zainstaluję nową wersję w tym samym miejscu, ustawienia zostaną.'
-                : 'Program, dzięki któremu Twój serwis IT pomoże Ci zdalnie.',
+                ? 'Na tym komputerze jest już $_name. Zainstaluję nową wersję w tym samym miejscu, ustawienia zostaną.'
+                : (_admin
+                    ? 'Aplikacja dla techników: łączysz się z komputerami klientów i zarządzasz urządzeniami firmy.'
+                    : 'Program, dzięki któremu Twój serwis IT pomoże Ci zdalnie.'),
             style: TextStyle(fontSize: 14, color: _IC.text2, height: 1.4)),
         const SizedBox(height: 26),
-        _point(Icons.lock_outline, 'Połączenie tylko za Twoją zgodą',
-            'Serwis połączy się wyłącznie z ID i hasłem z okna programu.'),
-        _point(Icons.visibility_outlined, 'Zawsze widzisz, że ktoś jest połączony',
-            'Okno połączenia jest widoczne cały czas i możesz je przerwać jednym kliknięciem.'),
-        _point(Icons.delete_outline, 'Odinstalujesz w każdej chwili',
-            'Jak każdy program: Ustawienia Windows → Aplikacje.'),
+        if (_admin) ...[
+          _point(Icons.shield_outlined, 'Logowanie z kodem z telefonu',
+              'Konto technika chroni hasło i kod z Google Authenticator.'),
+          _point(Icons.north_east, 'Tylko połączenia wychodzące',
+              'Łączysz się z klientami, ale nikt nie połączy się z Twoim komputerem.'),
+          _point(Icons.devices_outlined, 'Urządzenia Twojej firmy w jednym miejscu',
+              'Grupy, historia połączeń i konta techników.'),
+        ] else ...[
+          _point(Icons.lock_outline, 'Połączenie tylko za Twoją zgodą',
+              'Serwis połączy się wyłącznie z ID i hasłem z okna programu.'),
+          _point(Icons.visibility_outlined, 'Zawsze widzisz, że ktoś jest połączony',
+              'Okno połączenia jest widoczne cały czas i możesz je przerwać jednym kliknięciem.'),
+          _point(Icons.delete_outline, 'Odinstalujesz w każdej chwili',
+              'Jak każdy program: Ustawienia Windows → Aplikacje.'),
+        ],
         const Spacer(),
         Row(children: [
           TextButton(
@@ -337,7 +350,7 @@ class _SyntlyInstallBodyState extends State<SyntlyInstallBody> with WindowListen
               _link('regulamin', _regulaminUrl),
               Text('i', style: TextStyle(fontSize: 13, color: _IC.text)),
               _link('politykę prywatności', _prywatnoscUrl),
-              Text('Syntly Desk.', style: TextStyle(fontSize: 13, color: _IC.text)),
+              Text('$_name.', style: TextStyle(fontSize: 13, color: _IC.text)),
             ]),
           ),
         ),
@@ -354,7 +367,7 @@ class _SyntlyInstallBodyState extends State<SyntlyInstallBody> with WindowListen
         Text(_update ? 'Aktualizuję…' : 'Instaluję…',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _IC.text)),
         const SizedBox(height: 8),
-        Text('Windows zapyta o zgodę administratora – kliknij „Tak”. Po instalacji Syntly Desk uruchomi się sam.',
+        Text('Windows zapyta o zgodę administratora – kliknij „Tak”. Po instalacji $_name uruchomi się sam.',
             style: TextStyle(fontSize: 14, color: _IC.text2, height: 1.4)),
         const SizedBox(height: 28),
         ClipRRect(
@@ -362,10 +375,17 @@ class _SyntlyInstallBodyState extends State<SyntlyInstallBody> with WindowListen
           child: LinearProgressIndicator(minHeight: 6, color: _IC.primary, backgroundColor: _IC.selBg),
         ),
         const SizedBox(height: 26),
-        _point(Icons.desktop_windows_outlined, 'Po uruchomieniu zobaczysz ID i hasło',
-            'Podaj je serwisowi IT, gdy poprosi o połączenie.'),
-        _point(Icons.vpn_key_outlined, 'Masz kod od serwisu IT?',
-            'Wpisz go w karcie „Serwis IT” – serwis zobaczy ten komputer na swojej liście.'),
+        if (_admin) ...[
+          _point(Icons.login, 'Zaloguj się kontem technika',
+              'Login i hasło dostajesz od administratora swojej firmy.'),
+          _point(Icons.qr_code_2, 'Przy pierwszym logowaniu zeskanujesz kod QR',
+              'W Google Authenticator – potem przy każdym logowaniu wpiszesz 6 cyfr.'),
+        ] else ...[
+          _point(Icons.desktop_windows_outlined, 'Po uruchomieniu zobaczysz ID i hasło',
+              'Podaj je serwisowi IT, gdy poprosi o połączenie.'),
+          _point(Icons.vpn_key_outlined, 'Masz kod od serwisu IT?',
+              'Wpisz go w karcie „Serwis IT” – serwis zobaczy ten komputer na swojej liście.'),
+        ],
         const Spacer(),
         if (_slow)
           Row(children: [
@@ -376,6 +396,8 @@ class _SyntlyInstallBodyState extends State<SyntlyInstallBody> with WindowListen
             _secondary('Wróć', () => setState(() => _step = 1)),
           ]),
       ]);
+
+  String get _name => _admin ? 'Syntly Desk Admin' : 'Syntly Desk';
 
   @override
   Widget build(BuildContext context) {

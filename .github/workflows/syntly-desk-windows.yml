@@ -172,13 +172,13 @@ jobs:
       - name: Build Syntly Desk and Syntly Desk Admin
         # Ten sam build, dwie paczki: inna nazwa .exe i inna podpisana konfiguracja (custom.txt).
         # Instalator uruchamia {APP_NAME}.exe, więc nazwa pliku = app-name z konfiguracji.
-        # Plik klienta kończy się na „install.exe”: paczka RustDeska otwiera wtedy od razu kreator instalacji.
+        # Pliki kończą się na „install.exe”: paczka RustDeska otwiera wtedy od razu kreator instalacji.
         shell: bash
         run: |
           sed -i '/dpiAware/d' res/manifest.xml
           pip3 install --only-binary=:all: --require-hashes -r .github/requirements/portable-pack.txt
           mkdir -p wynik
-          for v in "host SyntlyDesk SyntlyDesk install" "admin SyntlyDeskAdmin SyntlyDesk-Admin x64"; do
+          for v in "host SyntlyDesk SyntlyDesk install" "admin SyntlyDeskAdmin SyntlyDesk-Admin install"; do
             set -- $v; wariant=$1; exe=$2; plik=$3; koniec=$4
             rm -rf "paczka-$wariant" && cp -r rustdesk "paczka-$wariant"
             mv "paczka-$wariant/rustdesk.exe" "paczka-$wariant/$exe.exe"
