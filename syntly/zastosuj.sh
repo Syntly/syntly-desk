@@ -65,6 +65,18 @@ zamien "$HOME_PAGE" "      if (!isOutgoingOnly) buildPasswordBoard(context)," \
       if (isIncomingOnly) const SyntlyHostCard(),"
 # Syntly Desk i Admin: własny kreator instalacji zamiast strony instalacji RustDeska
 cp syntly/flutter/syntly_install.dart flutter/lib/syntly/syntly_install.dart
+# Syntly Desk Admin: pasek sesji w układzie jak w TeamViewerze (część biblioteki remote_toolbar.dart)
+cp syntly/flutter/syntly_toolbar.dart flutter/lib/syntly/syntly_toolbar.dart
+TOOLBAR=flutter/lib/desktop/widgets/remote_toolbar.dart
+zamien "$TOOLBAR" "import 'package:flutter_hbb/common/widgets/custom_scale_base.dart';" \
+"import 'package:flutter_hbb/common/widgets/custom_scale_base.dart';
+
+part '../../syntly/syntly_toolbar.dart';"
+zamien "$TOOLBAR" "      BuildContext context, _ToolbarEdge edge, bool isHorizontal) {
+    final List<Widget> toolbarItems = [];" \
+"      BuildContext context, _ToolbarEdge edge, bool isHorizontal) {
+    if (bind.isOutgoingOnly()) return _SyntlyToolbar(parent: this);
+    final List<Widget> toolbarItems = [];"
 INSTALL_PAGE=flutter/lib/desktop/pages/install_page.dart
 zamien "$INSTALL_PAGE" "import 'package:flutter_hbb/models/state_model.dart';" \
 "import 'package:flutter_hbb/models/state_model.dart';

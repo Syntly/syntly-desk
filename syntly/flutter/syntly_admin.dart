@@ -64,11 +64,11 @@ class SC {
 }
 
 const kSyntlyGroupColors = <String>[
-  '#2A6291',
-  '#7C5CBF',
-  '#D97706',
-  '#0E9F6E',
-  '#DB2777'
+  // pierwsze pięć jak dotąd (istniejące grupy zachowują kolory)
+  '#2A6291', '#7C5CBF', '#D97706', '#0E9F6E', '#DB2777',
+  '#0EA5E9', '#4F46E5', '#9333EA', '#C026D3', '#E11D48',
+  '#DC2626', '#EA580C', '#CA8A04', '#65A30D', '#16A34A',
+  '#0D9488', '#0891B2', '#475569', '#78716C', '#0B1D36',
 ];
 
 Color hexColor(String hex, {Color? fallback}) {
@@ -2474,16 +2474,16 @@ Future<void> showGroupDialog(BuildContext context,
                 Text('Kolor',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                 SizedBox(height: 8),
-                Row(children: [
+                Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final c in kSyntlyGroupColors)
                     Padding(
-                      padding: EdgeInsets.only(right: 10),
+                      padding: EdgeInsets.zero,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(10),
                         onTap: () => setState(() => color = c),
                         child: Container(
-                          width: 34,
-                          height: 34,
+                          width: 30,
+                          height: 30,
                           decoration: BoxDecoration(
                             color: hexColor(c),
                             borderRadius: BorderRadius.circular(10),
