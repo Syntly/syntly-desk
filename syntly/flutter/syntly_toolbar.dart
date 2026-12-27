@@ -387,23 +387,23 @@ class _SyntlyViewMenuState extends _DisplayMenuState {
         viewStyle(customPercent: _customPercent),
         imageQuality(),
         codec(),
-        if (ffi.connType == ConnType.defaultConn)
+        if (this.ffi.connType == ConnType.defaultConn)
           _ResolutionsMenu(id: widget.id, ffi: widget.ffi, screenAdjustor: _screenAdjustor),
-        if (showVirtualDisplayMenu(ffi) && ffi.connType == ConnType.defaultConn)
+        if (showVirtualDisplayMenu(this.ffi) && this.ffi.connType == ConnType.defaultConn)
           _SubmenuButton(
             ffi: widget.ffi,
-            menuChildren: getVirtualDisplayMenuChildren(ffi, id, null),
+            menuChildren: getVirtualDisplayMenuChildren(this.ffi, this.id, null),
             child: Text(translate('Virtual display')),
           ),
-        if (ffi.connType == ConnType.defaultConn) cursorToggles(),
+        if (this.ffi.connType == ConnType.defaultConn) cursorToggles(),
         const Divider(),
         toggles(),
       ];
-      final privacyModeState = PrivacyModeState.find(id);
-      if (ffi.connType == ConnType.defaultConn &&
-          (pi.features.privacyMode || privacyModeState.isNotEmpty) &&
-          (ffiModel.keyboard || privacyModeState.isNotEmpty)) {
-        final privacyModeList = toolbarPrivacyMode(privacyModeState, context, id, ffi);
+      final privacyModeState = PrivacyModeState.find(this.id);
+      if (this.ffi.connType == ConnType.defaultConn &&
+          (this.pi.features.privacyMode || privacyModeState.isNotEmpty) &&
+          (this.ffiModel.keyboard || privacyModeState.isNotEmpty)) {
+        final privacyModeList = toolbarPrivacyMode(privacyModeState, context, this.id, this.ffi);
         if (privacyModeList.isNotEmpty) {
           list.addAll([
             const Divider(),
@@ -411,7 +411,7 @@ class _SyntlyViewMenuState extends _DisplayMenuState {
                 ffi: widget.ffi,
                 child: Text(translate('Privacy mode')),
                 menuChildren: privacyModeList
-                    .map((e) => CkbMenuButton(value: e.value, onChanged: e.onChanged, child: e.child, ffi: ffi))
+                    .map((e) => CkbMenuButton(value: e.value, onChanged: e.onChanged, child: e.child, ffi: this.ffi))
                     .toList()),
           ]);
         }
